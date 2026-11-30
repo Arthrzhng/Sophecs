@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { blockCounterpart, reportTurn } from "@/app/debate/actions";
 import { track } from "@/lib/analytics/client";
 import { ChunkyButton } from "@/components/daily-path/ChunkyButton";
+import { settle } from "@/lib/settle-action";
 
 const REASONS = [
   { value: "harassment", label: "Harassment" },
@@ -38,7 +39,7 @@ export function TurnActions({
 
   async function submitReport() {
     setBusy(true);
-    const result = await reportTurn(turnId, reason, note);
+    const result = await settle(reportTurn(turnId, reason, note));
     setBusy(false);
     if (result.ok) {
       track({ name: "turn_reported", props: { turn_id: turnId, reason } });
@@ -54,7 +55,7 @@ export function TurnActions({
       return;
     }
     setBusy(true);
-    const result = await blockCounterpart(exchangeId);
+    const result = await settle(blockCounterpart(exchangeId));
     setBusy(false);
     if (result.ok) {
       track({ name: "exchange_blocked", props: { exchange_id: exchangeId } });

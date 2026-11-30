@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { setDisplayName } from "@/app/me/actions";
 import { ChunkyButton } from "@/components/daily-path/ChunkyButton";
+import { settle } from "@/lib/settle-action";
 
 export function DisplayNameForm({ initial }: { initial: string | null }) {
   const [value, setValue] = useState(initial ?? "");
@@ -13,7 +14,7 @@ export function DisplayNameForm({ initial }: { initial: string | null }) {
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setPending(true);
-    const result = await setDisplayName(value);
+    const result = await settle(setDisplayName(value));
     setStatus(result.ok ? "Saved." : result.error);
     setPending(false);
   }

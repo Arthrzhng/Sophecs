@@ -7,6 +7,7 @@ import { createClass, joinClass, leaveClass } from "@/app/me/actions";
 import { track } from "@/lib/analytics/client";
 import type { ClassSummary, JoinedClass } from "@/lib/classes";
 import { ChunkyButton } from "@/components/daily-path/ChunkyButton";
+import { settle } from "@/lib/settle-action";
 
 const SITE_PATH = "/me/settings?join=";
 
@@ -29,7 +30,7 @@ export function ClassesSection({
   async function create() {
     setBusy(true);
     setMessage(null);
-    const result = await createClass(name);
+    const result = await settle(createClass(name));
     setBusy(false);
     if (!result.ok) {
       setMessage(result.error);
@@ -44,7 +45,7 @@ export function ClassesSection({
   async function join() {
     setBusy(true);
     setMessage(null);
-    const result = await joinClass(code);
+    const result = await settle(joinClass(code));
     setBusy(false);
     if (!result.ok) {
       setMessage(result.error);
@@ -58,7 +59,7 @@ export function ClassesSection({
 
   async function leave(classId: string) {
     setBusy(true);
-    const result = await leaveClass(classId);
+    const result = await settle(leaveClass(classId));
     setBusy(false);
     if (result.ok) {
       track({ name: "class_left", props: { class_id: classId } });

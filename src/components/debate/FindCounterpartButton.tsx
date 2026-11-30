@@ -6,6 +6,7 @@ import { pairWithSample, seekCounterpart } from "@/app/debate/actions";
 import { SAMPLE_OFFER, SAMPLE_OFFER_ACTION } from "@/lib/sample";
 import { track } from "@/lib/analytics/client";
 import { ChunkyButton } from "@/components/daily-path/ChunkyButton";
+import { settle } from "@/lib/settle-action";
 
 // Secondary by design: "Answer it" is the main path off a verdict, and the
 // revision loop is what brings people back. This is the other thing you can
@@ -34,7 +35,7 @@ export function FindCounterpartButton({
   async function seek() {
     setState("busy");
     track({ name: "counterpart_sought", props: { debate_id: debateId } });
-    const result = await seekCounterpart(debateId);
+    const result = await settle(seekCounterpart(debateId));
     if (!result.ok) {
       setState("error");
       return;
@@ -53,7 +54,7 @@ export function FindCounterpartButton({
   async function argueWithSample() {
     setSampleBusy(true);
     setSampleError(null);
-    const result = await pairWithSample(debateId);
+    const result = await settle(pairWithSample(debateId));
     if (!result.ok) {
       setSampleBusy(false);
       setSampleError(result.error);
