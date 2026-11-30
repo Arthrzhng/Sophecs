@@ -196,8 +196,22 @@ const nextConfig: NextConfig = {
   // literally (brackets are character-class syntax), and a near-miss here
   // fails silently at runtime rather than at build. ~500KB per function is
   // a cheap price for that not happening twice.
+  //
+  // The prompt files are here for the same reason, and their absence did
+  // the same thing a second time (2026-11-30). src/lib/judge/
+  // draft-criteria.ts and src/lib/anthropic.ts each read one as the module
+  // loads; sample-reply.ts imports both, and since the sample replies
+  // src/app/debate/actions.ts imports sample-reply.ts. So every route that
+  // carries one of those actions read the files on its first POST, and on
+  // /debate/[slug], /debate/[slug]/[debateId] and /r/[id] they were not in
+  // the function: the action threw before it ran, and a reader's retrieval
+  // prompt sat on "Saving…". The whole directory rather than the two files,
+  // because the judge prompt's name changes with PROMPT_VERSION.
+  // scripts/check-traced-files.mjs, run by `npm run check:bundle`, loads
+  // each route's actions from only the files the route carries and fails
+  // the build if one throws.
   outputFileTracingIncludes: {
-    "/**": ["./src/assets/og-fonts/**"],
+    "/**": ["./src/assets/og-fonts/**", "./content/prompts/*.md"],
   },
 };
 

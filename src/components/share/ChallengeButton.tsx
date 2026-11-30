@@ -34,7 +34,9 @@ export function ChallengeButton({
       return;
     }
     setState("loading");
-    const result = await createChallenge(resultId);
+    // A rejected action is the same failure as a refused one (see
+    // src/lib/settle-action.ts): without this the button loads for ever.
+    const result = await createChallenge(resultId).catch(() => ({ ok: false, id: undefined }));
     if (!result.ok || !result.id) {
       setState("error");
       return;

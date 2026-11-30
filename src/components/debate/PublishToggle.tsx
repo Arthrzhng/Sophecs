@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { setArgumentPublic } from "@/app/debate/actions";
 import { track } from "@/lib/analytics/client";
+import { settle } from "@/lib/settle-action";
 
 export function PublishToggle({ debateId, initial }: { debateId: string; initial: boolean }) {
   const [checked, setChecked] = useState(initial);
@@ -12,7 +13,7 @@ export function PublishToggle({ debateId, initial }: { debateId: string; initial
     const next = !checked;
     setChecked(next);
     setPending(true);
-    const result = await setArgumentPublic(debateId, next);
+    const result = await settle(setArgumentPublic(debateId, next));
     if (!result.ok) {
       setChecked(!next);
     } else if (next) {

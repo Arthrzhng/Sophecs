@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { setArgumentDefaultPublic } from "@/app/me/actions";
+import { settle } from "@/lib/settle-action";
 
 export function ArgumentVisibilityToggle({ initial }: { initial: boolean }) {
   const [checked, setChecked] = useState(initial);
@@ -11,7 +12,7 @@ export function ArgumentVisibilityToggle({ initial }: { initial: boolean }) {
     const next = !checked;
     setChecked(next);
     setPending(true);
-    const result = await setArgumentDefaultPublic(next);
+    const result = await settle(setArgumentDefaultPublic(next));
     if (!result.ok) setChecked(!next); // revert on failure
     setPending(false);
   }

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { deleteAccount } from "@/app/me/actions";
 import { createClient } from "@/lib/supabase/client";
 import { ChunkyButton } from "@/components/daily-path/ChunkyButton";
+import { settle } from "@/lib/settle-action";
 
 /**
  * Deleting an account, in two steps.
@@ -26,7 +27,7 @@ export function DeleteAccountButton() {
 
   async function handleDelete() {
     setPending(true);
-    const result = await deleteAccount();
+    const result = await settle(deleteAccount());
     if (!result.ok) {
       setError(result.error);
       setPending(false);

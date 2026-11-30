@@ -5,6 +5,7 @@ import { saveReadingResponse } from "@/app/debate/actions";
 import { track } from "@/lib/analytics/client";
 import { MAX_RETRIEVAL_RESPONSE_CHARS } from "@/lib/lesson-chunks";
 import { ChunkyButton } from "@/components/daily-path/ChunkyButton";
+import { settle } from "@/lib/settle-action";
 
 // Recall, not assessment. Nothing here grades the answer, calls a model, or
 // shows a correct response — the point is that writing the idea down once,
@@ -64,7 +65,7 @@ export function RetrievalPrompt({
     if (!canSubmit) return;
     setSaving(true);
     setError(false);
-    const result = await saveReadingResponse(topicSlug, chunkIndex, trimmed);
+    const result = await settle(saveReadingResponse(topicSlug, chunkIndex, trimmed));
     if (!result.ok) {
       setError(true);
       setSaving(false);

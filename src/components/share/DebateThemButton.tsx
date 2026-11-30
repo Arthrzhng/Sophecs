@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { assignChallengeTopic } from "@/app/debate/actions";
 import { ChunkyButton, ChunkyLink } from "@/components/daily-path/ChunkyButton";
 import type { SchoolId } from "@/lib/types";
+import { settle } from "@/lib/settle-action";
 
 export function DebateThemButton({
   challengeId,
@@ -35,7 +36,7 @@ export function DebateThemButton({
 
   async function start() {
     setPending(true);
-    const result = await assignChallengeTopic(challengeId);
+    const result = await settle(assignChallengeTopic(challengeId));
     if (!result.ok) {
       setError(result.error);
       setPending(false);

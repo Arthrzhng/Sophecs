@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { setExchangePublish } from "@/app/debate/actions";
 import { track } from "@/lib/analytics/client";
+import { settle } from "@/lib/settle-action";
 
 // Both parties, independently, default off. The copy says the other side's
 // state so nobody has to guess whether their own toggle did anything.
@@ -21,7 +22,7 @@ export function ExchangePublishToggle({
   async function toggle() {
     const next = !on;
     setBusy(true);
-    const result = await setExchangePublish(exchangeId, next);
+    const result = await settle(setExchangePublish(exchangeId, next));
     setBusy(false);
     if (!result.ok) return;
     setOn(next);

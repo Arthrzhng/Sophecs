@@ -65,7 +65,10 @@ export function QuizResultClient({ schools }: { schools: Record<SchoolId, School
       answers: parsed.answers,
       challengeId: parsed.challengeId,
       referrer: parsed.referrer,
-    }).then((result) => {
+    })
+      // A rejected action is a failed save, as on the v2 page.
+      .catch(() => ({ ok: false as const, error: "network" }))
+      .then((result) => {
       if (!result.ok) {
         setFailed(true);
         return;
