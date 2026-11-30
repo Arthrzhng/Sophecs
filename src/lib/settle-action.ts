@@ -13,7 +13,10 @@ export const ACTION_DID_NOT_ARRIVE = "That didn't go through. Try again.";
 export async function settle<T>(call: Promise<T>): Promise<T | { ok: false; error: string }> {
   try {
     return await call;
-  } catch {
+  } catch (error) {
+    // Kept in the console: the caller shows its own message, and without
+    // this a failure that only ever happens in a browser leaves no trace.
+    console.error("A server action did not return.", error);
     return { ok: false, error: ACTION_DID_NOT_ARRIVE };
   }
 }
