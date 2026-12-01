@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { PathOrLibrary } from "@/components/nav/PathOrLibrary";
 import { PathNode } from "@/components/daily-path/PathNode";
 import { ChunkyLink } from "@/components/daily-path/ChunkyButton";
 import { SCHOOL_CHUNKY, shade } from "@/components/daily-path/chunky";
@@ -77,6 +78,7 @@ export function TodayClient({
     <main className="flex-1">
       <div className="mx-auto max-w-ui px-6 py-10">
         <h1 className="text-xl font-extrabold tracking-tight text-ink">Today</h1>
+        <PathOrLibrary here="today" />
 
         <section
           className="chunky mt-6 rounded-panel p-6 text-white"

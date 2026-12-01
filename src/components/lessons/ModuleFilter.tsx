@@ -97,9 +97,13 @@ function ProgressRing({ reached, total }: { reached: number; total: number }) {
  */
 export function ModuleFilter({
   heading,
+  below,
   modules,
 }: {
   heading: ReactNode;
+  /** Drawn under the heading at the full width of the page, so it is the
+   *  same width here as on /today. The chips then follow it. */
+  below?: ReactNode;
   modules: ModuleCard[];
 }) {
   const [filter, setFilter] = useState<Filter>("all");
@@ -128,8 +132,17 @@ export function ModuleFilter({
 
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>{heading}</div>
+      {/* With a block under the heading the chips take a row of their own
+          after it, so the filter stays next to the cards it filters. On a
+          six-school build they had wrapped below the heading already. */}
+      {below && (
+        <>
+          <div>{heading}</div>
+          {below}
+        </>
+      )}
+      <div className={below ? "mt-6" : "flex flex-wrap items-end justify-between gap-4"}>
+        {!below && <div>{heading}</div>}
         {available.length > 1 && (
           <div role="group" aria-label="Filter by school" className="flex flex-wrap gap-2">
             {chips.map(([value, label]) => {
