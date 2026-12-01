@@ -44,7 +44,10 @@ const FAILED = "That didn't go through. Try again.";
  */
 function AiMark({ onDark = false }: { onDark?: boolean }) {
   return (
+    // Hidden from a screen reader, which is told in words beside each use:
+    // "AI" run into the next word is read as one.
     <span
+      aria-hidden="true"
       className={`inline-flex items-center rounded-badge px-2 text-xs font-extrabold tracking-widest ${
         onDark ? "bg-paper text-ink" : "bg-ink text-paper"
       }`}
@@ -211,6 +214,7 @@ export function ChatWidget() {
             <div>
               <p className="flex items-center gap-2 text-base font-extrabold text-ink">
                 <AiMark />
+                <span className="sr-only">AI: </span>
                 Think it through
               </p>
               <p className="mt-1 text-xs leading-relaxed text-ink-mid">
@@ -249,7 +253,7 @@ export function ChatWidget() {
                   ) : (
                     <span className="mb-1 block">
                       <AiMark />
-                      <span className="sr-only"> says: </span>
+                      <span className="sr-only">The AI says: </span>
                     </span>
                   )}
                   <span
@@ -335,6 +339,7 @@ export function ChatWidget() {
         className="fixed bottom-5 right-5 z-40 inline-flex min-h-12 items-center gap-2 rounded-full border-2 border-ink bg-ink px-5 text-sm font-extrabold tracking-wide uppercase text-paper"
       >
         <AiMark onDark />
+        <span className="sr-only">{open ? "AI chat: " : "AI: "}</span>
         {open ? "Hide" : "Think it through"}
       </button>
     </div>

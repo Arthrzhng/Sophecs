@@ -6983,8 +6983,9 @@ and does not argue to win or hand down a verdict.
 
 Open, for Arthur:
 
-- the wording of `chat.v1.md`, and of the panel (`docs/daily-path-copy.md`
-  §14);
+- the wording of the panel (`docs/daily-path-copy.md` §14), which he has
+  seen in use but not been asked to approve line by line; `chat.v1.md` he
+  approved on 2026-12-01;
 - whether the panel should carry a line of its own pointing to a person
   (a helpline), since a reader past their 20 messages, or when the budget
   is out, is told only that the companion is resting;

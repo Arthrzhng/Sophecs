@@ -685,7 +685,9 @@ a link and a link cannot hold another.
 
 ## 14. The corner chat (`PHILOSOPHY_CHAT` builds, 2026-12-01)
 
-`src/components/chat/ChatWidget.tsx`.
+`src/components/chat/ChatWidget.tsx`. The panel's wording is the
+implementer's; Arthur approved what the model is told (`chat.v1.md`), not
+these lines one by one.
 
 | Element | Copy |
 |---|---|
