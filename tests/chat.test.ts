@@ -128,7 +128,7 @@ describe("what the chat is told", () => {
   });
 
   it("has no em dash and no emoji, as the rest of the content has none", () => {
-    expect(prompt).not.toMatch(/—|\p{Extended_Pictographic}/u);
+    expect(prompt).not.toMatch(/[—–]|\p{Extended_Pictographic}/u);
   });
 
   it("is the judge's model", () => {
