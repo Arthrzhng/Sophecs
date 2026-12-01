@@ -6952,7 +6952,7 @@ and does not argue to win or hand down a verdict.
   does not write or score an argument for a motion; it stops the philosophy
   and points to a person when a reader may be in danger. The reader's
   school, with Sophecs' own reading of it and what it gets wrong, is filled
-  in from `content/schools`. **The wording is not yet approved by Arthur.**
+  in from `content/schools`. Approved by Arthur on 2026-12-01.
 - **Spending** (the recommendations he accepted): the judge's model; $15 a
   month (`CHAT_CEILING_USD`) inside `AI_MONTHLY_BUDGET_USD`; 20 messages a
   reader in 24 hours (`CHAT_DAILY_MESSAGES`); `KILL_SWITCH_JUDGE` stops it.
@@ -6973,16 +6973,19 @@ and does not argue to win or hand down a verdict.
   message to the chat is read by the model only, and the prompt carries the
   safety rules. No second paid call a message.
 - **The switch.** `PHILOSOPHY_CHAT=1`, a build-time flag (`next.config.ts`),
-  off in production. Before it is turned on: Arthur approves
-  `chat.v1.md`, and runs migration 0031 in the SQL Editor (it has a DROP).
+  on in production since 2026-12-01: Arthur approved `chat.v1.md` ("1.
+  yes"), ran migration 0031 in the SQL Editor (read back: the kind check
+  takes `chat`, `reserve_chat_call` exists, service_role only) and said
+  "turn on". To turn it off, remove the variable in Vercel and redeploy.
   Until 0031 has run the chat answers nobody, flag or no flag: a call
   cannot be reserved and it fails closed. The button is drawn by the
   signed-in hint, which only `SIX_SCHOOLS` builds set.
 
 Open, for Arthur:
 
-- the wording of `chat.v1.md`, and of the panel (`docs/daily-path-copy.md`
-  §14);
+- the wording of the panel (`docs/daily-path-copy.md` §14), which he has
+  seen in use but not been asked to approve line by line; `chat.v1.md` he
+  approved on 2026-12-01;
 - whether the panel should carry a line of its own pointing to a person
   (a helpline), since a reader past their 20 messages, or when the budget
   is out, is told only that the companion is resting;
