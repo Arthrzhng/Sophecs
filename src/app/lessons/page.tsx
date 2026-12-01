@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PathOrLibrary } from "@/components/nav/PathOrLibrary";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ModuleFilter, type ModuleCard } from "@/components/lessons/ModuleFilter";
 import { getAllMicroLessons } from "@/lib/micro-lessons";
@@ -72,6 +73,7 @@ export default function LessonsPage() {
     <>
       <h1 className="text-xl font-extrabold tracking-tight text-ink">Lessons</h1>
       <p className="mt-1 text-base text-ink-mid">Primary sources, open to every school.</p>
+      <PathOrLibrary here="lessons" />
     </>
   );
 
@@ -109,6 +111,9 @@ export default function LessonsPage() {
             <h2 className="text-lg font-extrabold tracking-tight text-ink">
               Short readings by motion
             </h2>
+            <p className="mt-1 max-w-[60ch] text-sm leading-relaxed text-ink-mid">
+              The passages the weekly path takes one motion at a time. Here they are all open.
+            </p>
             <ul className="mt-4 flex flex-col gap-3">
               {grouped.map(({ topic, before, after }) => {
                 const pair = [before, after].filter(Boolean) as MicroLessonContent[];

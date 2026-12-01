@@ -47,7 +47,12 @@ export function LessonsCard({ modules }: { modules: LessonsCardModule[] }) {
 
   return (
     <section className="rounded-panel border-2 border-rule bg-surface p-5">
-      <p className="text-xs font-extrabold tracking-widest uppercase text-ink-mid">Lessons</p>
+      <p className="text-xs font-extrabold tracking-widest uppercase text-ink-mid">
+        From the library
+      </p>
+      {/* Says the card is not a step on the path beside it: the path has
+          its own readings, and this is a different one. */}
+      <p className="mt-1 text-sm text-ink-soft">Apart from this week&apos;s motion.</p>
 
       {next ? (
         <>

@@ -170,6 +170,7 @@ Node states, as text for screen readers and the bobbing label:
 | Element | Copy |
 |---|---|
 | Page heading | `Today` |
+| Signpost, under the heading | see "Today and Lessons" below |
 | Case eyebrow | `This week's motion` |
 | Case title | the motion's title from `content/topics` |
 | Primary button | `Continue` (or `Start` if nothing is done) |
@@ -185,6 +186,22 @@ Shown once, under node 2, not on every locked node:
 
 The first sentence is the one already on `/debate` and in the editor, word
 for word.
+
+### Today and Lessons
+
+Arthur, 2026-12-01: "I want the today vs lessons differentiation to be more
+clear in a nice way." The two pages share readings, so each says what it is
+and links the other. `src/components/nav/PathOrLibrary.tsx`, under the
+heading of `/today` and `/lessons`. The page the reader is on is marked
+`You are here` and is not a link.
+
+| Side | Eyebrow | Name | Line |
+|---|---|---|---|
+| Today | `The weekly path` | `Today` | `One motion a week, in order. You read, argue and answer, and a judge scores it.` |
+| Lessons | `The library` | `Lessons` | `Every reading, in any order. Nothing here is scored or locked.` |
+
+On `/lessons`, under `Short readings by motion`: `The passages the weekly
+path takes one motion at a time. Here they are all open.`
 
 ## 5. Today sidebar cards
 
@@ -252,7 +269,9 @@ so six words cover it.
 
 ### Lessons card
 
-- Eyebrow: `Lessons`
+- Eyebrow: `From the library` (was `Lessons` until 2026-12-01)
+- Line under it: `Apart from this week's motion.` The card is not a step on
+  the path beside it.
 - Title: the first module in the lessons index's own order that is not
   fully read, so "the next one" means the same thing on both screens.
   Progress is the same `localStorage` mark §10 describes, so the card shows
