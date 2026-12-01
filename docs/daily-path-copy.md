@@ -682,3 +682,24 @@ a link and a link cannot hold another.
 | The site | `Debate` | `Motions` |
 | About | `How the judge works` (`/method`), `The rubric` (`/debate/rubric`) | `How it works` (`/how-it-works`), `The rubric` (`/how-it-works#rubric`) |
 | The disclosure's `Read the rubric` | `/debate/rubric` | `/how-it-works#rubric` |
+
+## 14. The corner chat (`PHILOSOPHY_CHAT` builds, 2026-12-01)
+
+`src/components/chat/ChatWidget.tsx`. Not yet approved by Arthur.
+
+| Element | Copy |
+|---|---|
+| Button | `Think it through`; `Hide` when open |
+| Panel heading | `Think it through` |
+| Under the heading | `An AI that asks you questions. It does not score you or argue to win, and it can be wrong.` |
+| Empty | `Say what is on your mind: a question from a reading, something you disagree with, or a decision you are not sure about.` |
+| While waiting | `Thinking…` |
+| Under the field | `20 messages a day. Kept on this device only.` |
+| Over the length | `Keep it under 1000 characters.` |
+| Buttons | `Send`, `Clear`, `Close` |
+| Failed | `That didn't go through. Try again.` |
+| Signed out | `Sign in to talk it through.` |
+| No school yet | `Take the quiz first, so the companion knows your school.` |
+| The day's messages used | `You've reached today's 20 messages. The conversation is still here tomorrow.` |
+| Paused, or a budget reached | `The companion is resting for now. Your conversation is kept on this device.` |
+| The model failed | `The companion could not answer just now. Your message is still here; send it again.` |

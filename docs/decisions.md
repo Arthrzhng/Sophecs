@@ -6929,3 +6929,64 @@ What I take "routine checks" to be: the six-hour fallback check on the
 hourly job, and the read-back after each extend it starts; and a closer
 read-back of the first extend after 2026-11-16T00:00Z, when the
 seven-day rule and the anonymous takers first write rows on production.
+
+### The corner chat (2026-12-01)
+
+Arthur, 2026-12-01: "I also want an AI chat which reflects the sentiment in
+these essays on Sophecs", and, to four recommendations, "go with your
+recommendations, just like put it in the corner of lessons or of the pages
+as like a floating little chatbot".
+
+The sentiment is his own account of Sophecs: an AI that asks questions
+which send the reader back to their own experience, fitted to the listener,
+and does not argue to win or hand down a verdict.
+
+- **What it is.** A button in the bottom corner, `Think it through`, that
+  opens a small panel (`src/components/chat/ChatWidget.tsx`). Signed-in
+  readers only. Not drawn on a motion's own pages, a counterpart exchange,
+  the quiz or sign-in (`chatHiddenOn`, `src/lib/chat-rules.ts`): where the
+  reader's own words are judged or sent to another person, a helper in the
+  corner is the wrong offer.
+- **What the model is told.** `content/prompts/chat.v1.md`. One question at
+  a time, about the reader's experience first; no verdicts; no winning; it
+  does not write or score an argument for a motion; it stops the philosophy
+  and points to a person when a reader may be in danger. The reader's
+  school, with Sophecs' own reading of it and what it gets wrong, is filled
+  in from `content/schools`. **The wording is not yet approved by Arthur.**
+- **Spending** (the recommendations he accepted): the judge's model; $15 a
+  month (`CHAT_CEILING_USD`) inside `AI_MONTHLY_BUDGET_USD`; 20 messages a
+  reader in 24 hours (`CHAT_DAILY_MESSAGES`); `KILL_SWITCH_JUDGE` stops it.
+  About $0.006 a message for a short conversation and $0.012 for a full
+  one in English, not yet measured on live calls; $0.034 is the most one
+  can cost, and what each is reserved at.
+- **The limits are a reservation.** Each call's row is written before the
+  call, at its most, under a lock in the database (`reserve_chat_call`,
+  migration 0031), and set to what it cost afterwards. A burst of messages
+  at the same moment is counted one after another, so it cannot pass the
+  reader's day or the month's ceiling. Found in review: without it one
+  reader could have spent the month's whole AI budget in one burst and
+  stopped the judge for everyone.
+- **What is stored.** The conversation is kept in the reader's browser and
+  nowhere else, and is removed when they sign out. The server stores one
+  `ai_calls` row a message, kind `chat`, with its cost.
+- **Not screened.** A reader's replies to another person are screened; a
+  message to the chat is read by the model only, and the prompt carries the
+  safety rules. No second paid call a message.
+- **The switch.** `PHILOSOPHY_CHAT=1`, a build-time flag (`next.config.ts`),
+  off in production. Before it is turned on: Arthur approves
+  `chat.v1.md`, and runs migration 0031 in the SQL Editor (it has a DROP).
+  Until 0031 has run the chat answers nobody, flag or no flag: a call
+  cannot be reserved and it fails closed. The button is drawn by the
+  signed-in hint, which only `SIX_SCHOOLS` builds set.
+
+Open, for Arthur:
+
+- the wording of `chat.v1.md`, and of the panel (`docs/daily-path-copy.md`
+  §14);
+- whether the panel should carry a line of its own pointing to a person
+  (a helpline), since a reader past their 20 messages, or when the budget
+  is out, is told only that the companion is resting;
+- that nothing a reader types is screened or kept on the server, so
+  misuse and a disclosure are both invisible to Sophecs;
+- that the chat is drawn on lesson pages with retrieval prompts, where the
+  prompt's rule against doing the reader's work is the only guard.

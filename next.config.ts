@@ -30,6 +30,13 @@ const SIX_SCHOOLS = process.env.SIX_SCHOOLS === "1" ? "1" : "0";
 // is a change in Vercel and a redeploy.
 const SAMPLE_REPLIES = process.env.SAMPLE_REPLIES === "1" ? "1" : "0";
 
+// PHILOSOPHY_CHAT=1: the corner chat, an AI that asks the reader questions
+// (Arthur, 2026-12-01; src/lib/chat.ts has the cost and the limits). Its
+// own flag, handed over as the two above are, because the button is a
+// client component. Off unless set: each message is a paid call, and the
+// chat needs migration 0031 before it can answer anyone.
+const PHILOSOPHY_CHAT = process.env.PHILOSOPHY_CHAT === "1" ? "1" : "0";
+
 // Until the launch a production build with the flag was refused here, so
 // a flag ticked for Production by mistake could not publish the three.
 // Arthur's decision (c) was taken on 2026-11-08 ("Launch: approved"), and
@@ -154,7 +161,7 @@ export function flagOffRewrites(sixSchools: string) {
 }
 
 const nextConfig: NextConfig = {
-  env: { SIX_SCHOOLS, SAMPLE_REPLIES },
+  env: { SIX_SCHOOLS, SAMPLE_REPLIES, PHILOSOPHY_CHAT },
   async redirects() {
     return [...canonicalRedirects(process.env), ...sixSchoolsRedirects(SIX_SCHOOLS)];
   },
