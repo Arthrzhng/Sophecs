@@ -115,6 +115,11 @@ describe("what the chat is told", () => {
     expect(prompt).toContain("You will not write, draft, outline, improve or score an argument for a motion");
     expect(prompt).toContain("Never invent a quotation.");
     expect(prompt).toContain("You are an AI and you say so if asked.");
+    // Arthur, 2026-12-01, after a reply said "a team of developers": "say
+    // sophecs is built solo".
+    expect(prompt).toContain("were built by one person working alone, not by a team or a company");
+    expect(prompt).toContain("do not invent details");
+    expect(prompt).toContain("Never use a dash as punctuation");
     expect(prompt).toContain("Childline (0800 1111 in the UK)");
   });
 

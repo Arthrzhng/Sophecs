@@ -6993,3 +6993,20 @@ Open, for Arthur:
   misuse and a disclosure are both invisible to Sophecs;
 - that the chat is drawn on lesson pages with retrieval prompts, where the
   prompt's rule against doing the reader's work is the only guard.
+
+### The corner chat: who made it, and no dashes (2026-12-01)
+
+Arthur sent the chat's first three messages on production. All three were
+answered, reserved and settled in `ai_calls` (about $0.004 each, about two
+seconds each), with no error logged. Asked "who made you", it answered
+"I was built by a team of developers for Sophecs", which it made up: the
+prompt said to say it is an AI and nothing about who built it. Its replies
+also used em dashes, which the site's own writing does not.
+
+Arthur, offered a line naming the model's maker: "no need for anthropic,
+but say sophecs is built solo". So `chat.v1.md` now says that Sophecs, and
+the chat as part of it, were built by one person working alone, not by a
+team or a company, and to invent no details; and it forbids a dash as
+punctuation. The file keeps its name and `prompt_version` stays `chat.v1`:
+the three calls before this change are the only ones made under the
+earlier text.
