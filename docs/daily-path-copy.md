@@ -193,15 +193,19 @@ Arthur, 2026-12-01: "I want the today vs lessons differentiation to be more
 clear in a nice way." The two pages share readings, so each says what it is
 and links the other. `src/components/nav/PathOrLibrary.tsx`, under the
 heading of `/today` and `/lessons`. The page the reader is on is marked
-`You are here` and is not a link.
+`You are here` and is not a link; the other's name is underlined.
 
 | Side | Eyebrow | Name | Line |
 |---|---|---|---|
 | Today | `The weekly path` | `Today` | `One motion a week, in order. You read, argue and answer, and a judge scores it.` |
-| Lessons | `The library` | `Lessons` | `Every reading, in any order. Nothing here is scored or locked.` |
+| Lessons | `The library` | `Lessons` | `The modules and the passages behind each motion, in any order. Nothing here is scored or locked.` |
 
-On `/lessons`, under `Short readings by motion`: `The passages the weekly
-path takes one motion at a time. Here they are all open.`
+On `/lessons`, under `Short readings by motion`: `The passage before and the
+passage after each motion, which the weekly path takes one motion at a
+time.` Not `all`: the view from elsewhere is on Today only.
+
+On `/lessons` a signed-out reader sees `Sign in to start.` in the Today
+cell, because Today needs an account and their header has no link to it.
 
 ## 5. Today sidebar cards
 
@@ -270,8 +274,8 @@ so six words cover it.
 ### Lessons card
 
 - Eyebrow: `From the library` (was `Lessons` until 2026-12-01)
-- Line under it: `Apart from this week's motion.` The card is not a step on
-  the path beside it.
+- Line under it: `Not a step on this week's path.` Not `apart from this
+  week's motion`: a module can prepare the week's motion, and most do.
 - Title: the first module in the lessons index's own order that is not
   fully read, so "the next one" means the same thing on both screens.
   Progress is the same `localStorage` mark §10 describes, so the card shows

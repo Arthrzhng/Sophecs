@@ -52,7 +52,7 @@ export function LessonsCard({ modules }: { modules: LessonsCardModule[] }) {
       </p>
       {/* Says the card is not a step on the path beside it: the path has
           its own readings, and this is a different one. */}
-      <p className="mt-1 text-sm text-ink-soft">Apart from this week&apos;s motion.</p>
+      <p className="mt-1 text-sm text-ink-soft">Not a step on this week&apos;s path.</p>
 
       {next ? (
         <>

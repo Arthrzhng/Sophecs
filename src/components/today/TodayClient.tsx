@@ -1,8 +1,8 @@
 "use client";
 
-import { PathOrLibrary } from "@/components/nav/PathOrLibrary";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { PathOrLibrary } from "@/components/nav/PathOrLibrary";
 import { PathNode } from "@/components/daily-path/PathNode";
 import { ChunkyLink } from "@/components/daily-path/ChunkyButton";
 import { SCHOOL_CHUNKY, shade } from "@/components/daily-path/chunky";
