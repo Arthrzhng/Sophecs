@@ -6,6 +6,7 @@ import { deleteAccount } from "@/app/me/actions";
 import { createClient } from "@/lib/supabase/client";
 import { ChunkyButton } from "@/components/daily-path/ChunkyButton";
 import { settle } from "@/lib/settle-action";
+import { clearChatStorage } from "@/lib/chat-rules";
 
 /**
  * Deleting an account, in two steps.
@@ -35,6 +36,7 @@ export function DeleteAccountButton() {
     }
     const supabase = createClient();
     await supabase.auth.signOut();
+    clearChatStorage();
     router.push("/");
     router.refresh();
   }

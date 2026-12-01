@@ -4,7 +4,7 @@ import { spectral, plexSans, plexMono, bricolage } from "@/lib/fonts";
 import { AnalyticsProvider } from "@/components/analytics-provider";
 import { SiteHeader } from "@/components/nav/SiteHeader";
 import { SiteFooter } from "@/components/nav/SiteFooter";
-import { ChatWidget } from "@/components/chat/ChatWidget";
+import { ChatMount } from "@/components/chat/ChatMount";
 import { AUTH_HINT_SCRIPT } from "@/components/nav/auth-hint";
 import "./globals.css";
 // The three published at the launch: their colour tokens on a SIX_SCHOOLS build, and
@@ -72,7 +72,7 @@ export default function RootLayout({
         {children}
         <SiteFooter />
         {/* Not drawn at all on a build without the flag. */}
-        {process.env.PHILOSOPHY_CHAT === "1" && <ChatWidget />}
+        {process.env.PHILOSOPHY_CHAT === "1" && <ChatMount />}
       </body>
     </html>
   );

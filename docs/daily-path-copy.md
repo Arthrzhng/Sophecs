@@ -689,7 +689,7 @@ a link and a link cannot hold another.
 
 | Element | Copy |
 |---|---|
-| Button | `Think it through`; `Close` when open |
+| Button | `Think it through`; `Hide` when open |
 | Panel heading | `Think it through` |
 | Under the heading | `An AI that asks you questions. It does not score you or argue to win, and it can be wrong.` |
 | Empty | `Say what is on your mind: a question from a reading, something you disagree with, or a decision you are not sure about.` |

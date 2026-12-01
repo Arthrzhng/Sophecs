@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { shade } from "@/components/daily-path/chunky";
-import { useViewerId } from "@/components/lessons/useViewerId";
 import {
   CHAT_DAILY_MESSAGES,
   CHAT_MAX_MESSAGE_CHARS,
   CHAT_MAX_MESSAGES,
   chatHiddenOn,
+  chatStorageKey,
   type ChatMessage,
 } from "@/lib/chat-rules";
 
@@ -28,18 +28,17 @@ import {
  *
  * The conversation is kept in this browser, under the reader's id, and
  * nowhere else: the server stores what a call cost and not what was said.
- * "Clear" removes it.
+ * "Clear" removes it, and so does signing out (clearChatStorage).
+ *
+ * The data-auth hint is set on SIX_SCHOOLS builds only (src/app/layout.tsx),
+ * so on a build without that flag the button is never drawn.
  */
 const SIGNED_IN_ONLY = "hidden [html[data-auth=in]_&]:block";
 const FAILED = "That didn't go through. Try again.";
 
-function storageKey(viewerId: string): string {
-  return `chat:v1:${viewerId}`;
-}
-
 function load(viewerId: string): ChatMessage[] {
   try {
-    const raw = localStorage.getItem(storageKey(viewerId));
+    const raw = localStorage.getItem(chatStorageKey(viewerId));
     const parsed: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(parsed)) return [];
     return parsed.filter(
@@ -56,8 +55,14 @@ function load(viewerId: string): ChatMessage[] {
 
 export function ChatWidget() {
   const pathname = usePathname() ?? "/";
-  const viewerId = useViewerId();
   const [open, setOpen] = useState(false);
+  // Who the conversation belongs to: null until it is known, "anon" for no
+  // one. Worked out when the panel is first opened and not before, so a
+  // page that never opens it never fetches the auth client (67 kB, see
+  // useViewerId, which the lesson pages use and this does not).
+  const [viewerId, setViewerId] = useState<string | null>(null);
+  const asked = useRef(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -79,13 +84,34 @@ export function ChatWidget() {
   }, [open, messages, sending]);
 
   useEffect(() => {
-    if (open) field.current?.focus();
+    if (!open) return;
+    field.current?.focus();
+    if (asked.current) return;
+    asked.current = true;
+    let live = true;
+    import("@/lib/supabase/client")
+      .then(({ createClient }) => createClient().auth.getSession())
+      .then(({ data }) => {
+        if (live) setViewerId(data.session?.user?.id ?? "anon");
+      })
+      .catch(() => {
+        if (live) setViewerId("anon");
+      });
+    return () => {
+      live = false;
+    };
   }, [open]);
+
+  function close() {
+    setOpen(false);
+    // Back to where the keyboard was before the panel took it.
+    toggle.current?.focus();
+  }
 
   useEffect(() => {
     if (!open) return;
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") close();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -99,7 +125,7 @@ export function ChatWidget() {
     setMessages(kept);
     if (!viewerId) return;
     try {
-      localStorage.setItem(storageKey(viewerId), JSON.stringify(kept));
+      localStorage.setItem(chatStorageKey(viewerId), JSON.stringify(kept));
     } catch {
       // Best-effort: the conversation still shows until the page is left.
     }
@@ -107,7 +133,9 @@ export function ChatWidget() {
 
   async function send() {
     const text = draft.trim();
-    if (!text || sending) return;
+    if (!text || sending || text.length > CHAT_MAX_MESSAGE_CHARS) return;
+    // Still finding out who this is: the field waits, and says nothing wrong.
+    if (viewerId === null) return;
     if (!signedIn) {
       setError("Sign in to talk it through.");
       return;
@@ -127,9 +155,18 @@ export function ChatWidget() {
         | { ok: true; reply: string }
         | { ok: false; error?: string }
         | null;
-      if (result?.ok) keep([...next, { role: "assistant", content: result.reply }]);
-      else setError(result?.error ?? FAILED);
+      if (result?.ok) {
+        keep([...next, { role: "assistant", content: result.reply }]);
+      } else {
+        // Unsent: the message goes back into the field, so "send it again"
+        // is one press and the conversation does not carry it twice.
+        keep(messages);
+        setDraft(text);
+        setError(result?.error ?? FAILED);
+      }
     } catch {
+      keep(messages);
+      setDraft(text);
       setError(FAILED);
     } finally {
       setSending(false);
@@ -162,7 +199,7 @@ export function ChatWidget() {
             </div>
             <button
               type="button"
-              onClick={() => setOpen(false)}
+              onClick={close}
               className="inline-flex min-h-11 items-center px-2 text-sm font-bold text-ink-mid underline underline-offset-4"
             >
               Close
@@ -223,7 +260,9 @@ export function ChatWidget() {
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
+                // Not while an input method is composing: Enter there
+                // chooses a character, it does not send.
+                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                   event.preventDefault();
                   void send();
                 }
@@ -240,6 +279,7 @@ export function ChatWidget() {
                 {messages.length > 0 && (
                   <button
                     type="button"
+                    disabled={sending}
                     onClick={clear}
                     className="inline-flex min-h-11 items-center text-sm font-bold text-ink-mid underline underline-offset-4"
                   >
@@ -261,11 +301,12 @@ export function ChatWidget() {
 
       <button
         type="button"
+        ref={toggle}
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => (open ? close() : setOpen(true))}
         className="fixed bottom-5 right-5 z-40 inline-flex min-h-12 items-center rounded-full border-2 border-ink bg-ink px-5 text-sm font-extrabold tracking-wide uppercase text-paper"
       >
-        {open ? "Close" : "Think it through"}
+        {open ? "Hide" : "Think it through"}
       </button>
     </div>
   );

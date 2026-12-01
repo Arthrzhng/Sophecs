@@ -12,7 +12,7 @@ begin
 end
 $$;
 
-drop function public.ai_chat_spend_this_month();
+drop function public.reserve_chat_call(text, uuid, integer, numeric, numeric, text, text);
 alter table public.ai_calls drop constraint ai_calls_kind_check;
 alter table public.ai_calls add constraint ai_calls_kind_check
   check (kind in ('judge', 'golden', 'judge_allowlist', 'screen', 'sample_reply'));

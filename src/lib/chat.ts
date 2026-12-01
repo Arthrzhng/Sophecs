@@ -9,25 +9,34 @@ import type { SchoolContent } from "@/lib/schools";
 import {
   CHAT_DAILY_MESSAGES,
   CHAT_HISTORY_SENT,
+  CHAT_MAX_MESSAGE_CHARS,
   type ChatMessage,
 } from "@/lib/chat-rules";
 
 // COST: model=claude-sonnet-5 (the judge's, src/lib/anthropic.ts) | trigger=a signed-in reader sends a
-// message in the corner chat | at most in=about 4,500 (the prompt with the school's two passages, about
-// 1,500, and CHAT_HISTORY_SENT messages of at most 1,000 characters each) out=MAX_TOKENS 300 |
-// est_usd_per_message=0.012 at most, about 0.006 for a short conversation; not yet measured on live calls |
+// message in the corner chat | in=the prompt with the school's two passages, about 1,400 tokens, and the
+// last CHAT_HISTORY_SENT messages of at most CHAT_MAX_MESSAGE_CHARS characters each: about 3,000 tokens of
+// English at its fullest, up to 12,000 of text that takes a token a character | out=MAX_TOKENS 300 |
+// est_usd_per_message=about 0.006 for a short conversation in English and 0.012 for a full one; 0.034 is
+// the most one can cost, and is what a call is reserved at; not yet measured on live calls |
 // cap=CHAT_DAILY_MESSAGES a reader in 24 hours | ceiling=CHAT_CEILING_USD a month, inside
-// AI_MONTHLY_BUDGET_USD, so the ceiling holds at least 1,250 messages a month | flag=PHILOSOPHY_CHAT
-// (build time, next.config.ts) | kill_switch=KILL_SWITCH_JUDGE, which stops all AI (Arthur, 2026-11-09,
-// item 23) | logged_to=ai_calls kind='chat' under the reader's user_id (migration 0031) | retries=none.
+// AI_MONTHLY_BUDGET_USD: at least 440 messages a month were every one at its most, about 2,500 at 0.006 |
+// flag=PHILOSOPHY_CHAT (build time, next.config.ts) | kill_switch=KILL_SWITCH_JUDGE, which stops all AI
+// (Arthur, 2026-11-09, item 23) | logged_to=ai_calls kind='chat' under the reader's user_id (migration
+// 0031) | retries=none.
 //
 // Arthur, 2026-12-01: "go with your recommendations", which were the
 // judge's model, $15 a month, 20 messages a reader a day, signed-in
 // readers, conversations kept in the reader's browser only.
 //
-// The ceiling and the cap are read before each message and are not
-// reservations: messages sent at the same moment can each pass, so either
-// can be overshot by the calls in flight, about $0.012 each.
+// The reader's day and the month's ceiling are a reservation, made in the
+// database before the call (reserve_chat_call, migration 0031): the call's
+// row is written first, at the most the call can cost, under a lock, and
+// set to what it did cost afterwards. Messages sent at the same moment are
+// counted one after another, so neither limit can be passed by a burst.
+// The monthly budget is read before the reservation and is cached for a
+// minute (src/lib/budget.ts); the chat's own ceiling is what bounds what
+// the chat can add to it.
 
 /** Arthur, 2026-12-01: $15 a month, the shape of the sample replies' ceiling. */
 export const CHAT_CEILING_USD = 15;
@@ -40,10 +49,17 @@ export const CHAT_MODEL = "claude-sonnet-5";
 const INPUT_COST_PER_TOKEN = 2 / 1_000_000;
 const OUTPUT_COST_PER_TOKEN = 10 / 1_000_000;
 const MAX_TOKENS = 300;
-const TIMEOUT_MS = 25_000;
-// A call that timed out may still have been billed: it is logged at its
-// most, input at three characters a token and output at MAX_TOKENS.
-const CHARS_PER_TOKEN_AT_MOST = 3;
+// Inside the route's 30-second function with room for the reads before
+// the call and the write after it.
+const TIMEOUT_MS = 20_000;
+
+/**
+ * The most a call with this much input can cost: a token for every
+ * character, which no text exceeds, and the whole of MAX_TOKENS out.
+ */
+export function chatCostAtMost(inputChars: number): number {
+  return inputChars * INPUT_COST_PER_TOKEN + MAX_TOKENS * OUTPUT_COST_PER_TOKEN;
+}
 
 /** The flag, written into the build as a constant (next.config.ts). */
 export function chatOn(): boolean {
@@ -108,74 +124,21 @@ export function buildChatSystemPrompt(
   return out;
 }
 
-export type ChatUnavailable =
-  | "off"
-  | "paused"
-  | "budget"
-  | "ceiling"
-  | "unread"
-  | "daily";
-
-/** This UTC month's spend on the chat, or null when it could not be read. */
-export async function chatSpend(admin: SupabaseClient): Promise<number | null> {
-  try {
-    const { data, error } = await admin.rpc("ai_chat_spend_this_month");
-    const total = Number(data);
-    if (
-      error ||
-      data === null ||
-      data === undefined ||
-      !Number.isFinite(total)
-    ) {
-      console.error(
-        "[chat] the month's spend could not be read:",
-        error?.message ?? `got ${String(data)}`,
-      );
-      return null;
-    }
-    return total;
-  } catch (err) {
-    console.error(
-      "[chat] the month's spend could not be read:",
-      err instanceof Error ? err.message : String(err),
-    );
-    return null;
-  }
-}
+export type ChatUnavailable = "off" | "paused" | "budget" | "ceiling" | "unread" | "daily";
 
 /**
- * Why the chat cannot answer this reader now, or null when it can. Fails
- * closed: a budget, ceiling or count that cannot be read stops it as one
- * that is reached does. On a database without migration 0031 the spend
- * cannot be read, so the chat answers nobody until it has run.
+ * Why the chat cannot answer anyone now, or null when it can, before the
+ * reader's own day and the ceiling are looked at (the reservation does
+ * that). Fails closed: a budget that cannot be read stops it as one that
+ * is spent does.
  */
-export async function chatUnavailable(
-  admin: SupabaseClient,
-  userId: string,
-): Promise<ChatUnavailable | null> {
+export async function chatUnavailable(): Promise<ChatUnavailable | null> {
   if (!chatOn()) return "off";
   if (process.env.KILL_SWITCH_JUDGE === "true") return "paused";
   const budget = await budgetState();
   if (budget === "over") return "budget";
   if (budget === "unread") return "unread";
-  const spent = await chatSpend(admin);
-  if (spent === null) return "unread";
-  if (spent >= CHAT_CEILING_USD) return "ceiling";
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const { count, error } = await admin
-    .from("ai_calls")
-    .select("id", { count: "exact", head: true })
-    .eq("kind", "chat")
-    .eq("user_id", userId)
-    .gte("created_at", since);
-  if (error || count === null) {
-    console.error(
-      "[chat] the reader's messages today could not be counted:",
-      error?.message ?? "no count",
-    );
-    return "unread";
-  }
-  return count >= CHAT_DAILY_MESSAGES ? "daily" : null;
+  return null;
 }
 
 /** What the reader is told. Never the reason's internals, and no spend. */
@@ -190,35 +153,63 @@ export function chatUnavailableMessage(reason: ChatUnavailable): string {
   }
 }
 
-async function logChatCall(
+/**
+ * The call's row, written before the call at the most it can cost. "ok"
+ * when it was written; "daily" or "ceiling" when a limit has no room; and
+ * "unread" when the database could not say, which includes one without
+ * migration 0031.
+ */
+async function reserve(
   admin: SupabaseClient,
+  id: string,
   userId: string,
-  costUsd: number,
-  latencyMs: number,
-): Promise<boolean> {
-  const { error } = await admin.from("ai_calls").insert({
-    id: newId(),
-    user_id: userId,
-    kind: "chat",
-    model: CHAT_MODEL,
-    cost_usd: costUsd,
-    latency_ms: latencyMs,
-    debate_id: null,
-    prompt_version: CHAT_PROMPT_VERSION,
-  });
-  if (error)
-    console.error("[ai_calls] failed to log a chat call:", error.message);
-  return !error;
+  costAtMost: number
+): Promise<"ok" | "daily" | "ceiling" | "unread"> {
+  try {
+    const { data, error } = await admin.rpc("reserve_chat_call", {
+      p_id: id,
+      p_user: userId,
+      p_daily: CHAT_DAILY_MESSAGES,
+      p_ceiling: CHAT_CEILING_USD,
+      p_cost: costAtMost,
+      p_model: CHAT_MODEL,
+      p_prompt_version: CHAT_PROMPT_VERSION,
+    });
+    if (error || (data !== "ok" && data !== "daily" && data !== "ceiling")) {
+      console.error("[chat] a call could not be reserved:", error?.message ?? `got ${String(data)}`);
+      return "unread";
+    }
+    return data;
+  } catch (err) {
+    console.error("[chat] a call could not be reserved:", err instanceof Error ? err.message : String(err));
+    return "unread";
+  }
+}
+
+/** Sets a reserved row to what its call did. A failure leaves it at its most, which errs toward the limits. */
+async function settleChatCall(admin: SupabaseClient, id: string, fields: Record<string, unknown>): Promise<void> {
+  const { error } = await admin.from("ai_calls").update(fields).eq("id", id).eq("kind", "chat");
+  if (error) console.error("[ai_calls] failed to settle a chat call:", error.message);
+}
+
+/**
+ * Whether a failed call was certainly not billed: the API answered with a
+ * refusal of the request itself (a bad key, a rate limit, an overload).
+ * A timeout or a lost connection may have been billed, and is not one.
+ */
+function notBilled(err: unknown): boolean {
+  const status = (err as { status?: unknown } | null)?.status;
+  return typeof status === "number" && status >= 400;
 }
 
 export type ChatResult =
   | { ok: true; reply: string }
-  | { ok: false; reason: "failed" };
+  | { ok: false; reason: "daily" | "ceiling" | "unread" | "failed" };
 
 /**
- * One reply. The caller has checked chatUnavailable. Every call is logged
- * with what it cost, a failed one at its most, so the ceiling, the cap and
- * the budget never miss one.
+ * One reply. The caller has checked chatUnavailable. The call is reserved
+ * before it is made and settled after, so every paid call is in ai_calls
+ * whatever becomes of this request.
  */
 export async function chatReply(
   admin: SupabaseClient,
@@ -227,46 +218,45 @@ export async function chatReply(
     school: SchoolContent;
     context: ChatPageContext;
     messages: ChatMessage[];
-  },
+  }
 ): Promise<ChatResult> {
   const system = buildChatSystemPrompt(params.school, params.context);
   const sent = params.messages.slice(-CHAT_HISTORY_SENT);
   // The API wants the first message to be the reader's.
   while (sent.length > 0 && sent[0].role !== "user") sent.shift();
-  const inputChars =
-    system.length + sent.reduce((n, m) => n + m.content.length, 0);
-  const atMost =
-    (inputChars / CHARS_PER_TOKEN_AT_MOST) * INPUT_COST_PER_TOKEN +
-    MAX_TOKENS * OUTPUT_COST_PER_TOKEN;
+  const inputChars = system.length + sent.reduce((n, m) => n + m.content.length, 0);
+
+  const id = newId();
+  const reserved = await reserve(admin, id, params.userId, chatCostAtMost(inputChars));
+  if (reserved !== "ok") return { ok: false, reason: reserved };
+
   const started = Date.now();
   try {
     const response = await getClient().messages.create(
       { model: CHAT_MODEL, max_tokens: MAX_TOKENS, system, messages: sent },
-      { timeout: TIMEOUT_MS, maxRetries: 0 },
+      { timeout: TIMEOUT_MS, maxRetries: 0 }
     );
     const cost =
-      response.usage.input_tokens * INPUT_COST_PER_TOKEN +
-      response.usage.output_tokens * OUTPUT_COST_PER_TOKEN;
-    const logged = await logChatCall(
-      admin,
-      params.userId,
-      cost,
-      Date.now() - started,
-    );
+      response.usage.input_tokens * INPUT_COST_PER_TOKEN + response.usage.output_tokens * OUTPUT_COST_PER_TOKEN;
+    await settleChatCall(admin, id, { cost_usd: cost, latency_ms: Date.now() - started });
     const reply = response.content
       .map((block) => (block.type === "text" ? block.text : ""))
       .join("")
-      .trim();
-    // An unlogged call is uncounted spend: the reader gets no reply from
-    // it, so a database that cannot log cannot be used to spend unseen.
-    if (!logged || reply === "") return { ok: false, reason: "failed" };
+      .trim()
+      // The browser sends the conversation back, and a message over the
+      // length is refused there: a reply is cut to it here, once.
+      .slice(0, CHAT_MAX_MESSAGE_CHARS);
+    if (reply === "") return { ok: false, reason: "failed" };
     return { ok: true, reply };
   } catch (err) {
-    console.error(
-      "[chat] the model call failed:",
-      err instanceof Error ? err.message : String(err),
-    );
-    await logChatCall(admin, params.userId, atMost, Date.now() - started);
+    console.error("[chat] the model call failed:", err instanceof Error ? err.message : String(err));
+    // A call the API refused cost nothing and is not one of the reader's
+    // messages. Any other failure stays at its most and stays counted.
+    if (notBilled(err)) {
+      await settleChatCall(admin, id, { cost_usd: 0, latency_ms: Date.now() - started, counts_toward_cap: false });
+    } else {
+      await settleChatCall(admin, id, { latency_ms: Date.now() - started });
+    }
     return { ok: false, reason: "failed" };
   }
 }

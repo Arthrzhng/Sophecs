@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { shade } from "@/components/daily-path/chunky";
 import { syncAuthHint } from "./auth-hint";
+import { clearChatStorage } from "@/lib/chat-rules";
 
 // The header on a SIX_SCHOOLS build: Arthur's navigation of 2026-11-06,
 // launching with the six schools (docs/daily-path-copy.md, section 13).
@@ -153,6 +154,7 @@ export function SiteHeaderSix() {
     const { createClient } = await import("@/lib/supabase/client");
     await createClient().auth.signOut();
     document.documentElement.removeAttribute("data-auth");
+    clearChatStorage();
     me.current?.removeAttribute("open");
     router.push("/");
     router.refresh();
