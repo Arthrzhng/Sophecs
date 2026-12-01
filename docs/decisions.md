@@ -6929,3 +6929,43 @@ What I take "routine checks" to be: the six-hour fallback check on the
 hourly job, and the read-back after each extend it starts; and a closer
 read-back of the first extend after 2026-11-16T00:00Z, when the
 seven-day rule and the anonymous takers first write rows on production.
+
+### The corner chat (2026-12-01)
+
+Arthur, 2026-12-01: "I also want an AI chat which reflects the sentiment in
+these essays on Sophecs", and, to four recommendations, "go with your
+recommendations, just like put it in the corner of lessons or of the pages
+as like a floating little chatbot".
+
+The sentiment is his own account of Sophecs: an AI that asks questions
+which send the reader back to their own experience, fitted to the listener,
+and does not argue to win or hand down a verdict.
+
+- **What it is.** A button in the bottom corner, `Think it through`, that
+  opens a small panel (`src/components/chat/ChatWidget.tsx`). Signed-in
+  readers only. Not drawn on a motion's own pages, a counterpart exchange,
+  the quiz or sign-in (`chatHiddenOn`, `src/lib/chat-rules.ts`): where the
+  reader's own words are judged or sent to another person, a helper in the
+  corner is the wrong offer.
+- **What the model is told.** `content/prompts/chat.v1.md`. One question at
+  a time, about the reader's experience first; no verdicts; no winning; it
+  does not write or score an argument for a motion; it stops the philosophy
+  and points to a person when a reader may be in danger. The reader's
+  school, with Sophecs' own reading of it and what it gets wrong, is filled
+  in from `content/schools`. **The wording is not yet approved by Arthur.**
+- **Spending** (his recommendations accepted): the judge's model; $15 a
+  month (`CHAT_CEILING_USD`) inside `AI_MONTHLY_BUDGET_USD`; 20 messages a
+  reader in 24 hours (`CHAT_DAILY_MESSAGES`); `KILL_SWITCH_JUDGE` stops it.
+  About $0.012 a message at most, not yet measured on live calls.
+- **What is stored.** The conversation is kept in the reader's browser and
+  nowhere else. The server stores one `ai_calls` row a message, kind
+  `chat`, with its cost: migration 0031, which also adds
+  `ai_chat_spend_this_month()`.
+- **Not screened.** A reader's replies to another person are screened; a
+  message to the chat is read by the model only, and the prompt carries the
+  safety rules. No second paid call a message.
+- **The switch.** `PHILOSOPHY_CHAT=1`, a build-time flag (`next.config.ts`),
+  off in production. Before it is turned on: Arthur approves
+  `chat.v1.md`, and runs migration 0031 in the SQL Editor (it has a DROP).
+  Until 0031 has run the chat answers nobody, flag or no flag: its spend
+  cannot be read and it fails closed.
