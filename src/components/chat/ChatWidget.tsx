@@ -36,6 +36,24 @@ import {
 const SIGNED_IN_ONLY = "hidden [html[data-auth=in]_&]:block";
 const FAILED = "That didn't go through. Try again.";
 
+/**
+ * The mark that this is an AI, on the button, the panel's heading and
+ * every reply (Arthur, 2026-12-01: the button "doesn't make it obvious
+ * that it is an AI"). A reader should not have to open the panel, or read
+ * its small print, to know what they are talking to.
+ */
+function AiMark({ onDark = false }: { onDark?: boolean }) {
+  return (
+    <span
+      className={`inline-flex items-center rounded-badge px-2 text-xs font-extrabold tracking-widest ${
+        onDark ? "bg-paper text-ink" : "bg-ink text-paper"
+      }`}
+    >
+      AI
+    </span>
+  );
+}
+
 function load(viewerId: string): ChatMessage[] {
   try {
     const raw = localStorage.getItem(chatStorageKey(viewerId));
@@ -185,16 +203,19 @@ export function ChatWidget() {
       {open && (
         <section
           role="dialog"
-          aria-label="Think it through, with an AI"
+          aria-label="Think it through with an AI"
           className="chunky fixed inset-x-3 bottom-20 z-40 flex max-h-[70vh] flex-col rounded-panel border-2 border-rule-strong bg-surface sm:inset-x-auto sm:right-5 sm:w-96"
           style={shade("var(--color-rule-strong)")}
         >
           <header className="flex items-start justify-between gap-3 border-b-2 border-rule px-4 py-3">
             <div>
-              <p className="text-base font-extrabold text-ink">Think it through</p>
+              <p className="flex items-center gap-2 text-base font-extrabold text-ink">
+                <AiMark />
+                Think it through
+              </p>
               <p className="mt-1 text-xs leading-relaxed text-ink-mid">
-                An AI that asks you questions. It does not score you or argue to win, and it can
-                be wrong.
+                You are talking to an AI, not a person. It asks you questions. It does not score
+                you or argue to win, and it can be wrong.
               </p>
             </div>
             <button
@@ -223,7 +244,14 @@ export function ChatWidget() {
                       : "mr-8"
                   }
                 >
-                  <span className="sr-only">{m.role === "user" ? "You: " : "The AI: "}</span>
+                  {m.role === "user" ? (
+                    <span className="sr-only">You: </span>
+                  ) : (
+                    <span className="mb-1 block">
+                      <AiMark />
+                      <span className="sr-only"> says: </span>
+                    </span>
+                  )}
                   <span
                     className={`whitespace-pre-wrap text-base leading-relaxed text-ink ${
                       m.role === "assistant" ? "font-serif" : ""
@@ -304,8 +332,9 @@ export function ChatWidget() {
         ref={toggle}
         aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
-        className="fixed bottom-5 right-5 z-40 inline-flex min-h-12 items-center rounded-full border-2 border-ink bg-ink px-5 text-sm font-extrabold tracking-wide uppercase text-paper"
+        className="fixed bottom-5 right-5 z-40 inline-flex min-h-12 items-center gap-2 rounded-full border-2 border-ink bg-ink px-5 text-sm font-extrabold tracking-wide uppercase text-paper"
       >
+        <AiMark onDark />
         {open ? "Hide" : "Think it through"}
       </button>
     </div>

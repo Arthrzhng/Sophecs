@@ -685,13 +685,14 @@ a link and a link cannot hold another.
 
 ## 14. The corner chat (`PHILOSOPHY_CHAT` builds, 2026-12-01)
 
-`src/components/chat/ChatWidget.tsx`. Not yet approved by Arthur.
+`src/components/chat/ChatWidget.tsx`.
 
 | Element | Copy |
 |---|---|
-| Button | `Think it through`; `Hide` when open |
+| Button | an `AI` mark, then `Think it through`; `Hide` when open |
+| The `AI` mark | on the button, beside the panel heading, and above every reply (Arthur, 2026-12-01: the button did not make it obvious that it is an AI) |
 | Panel heading | `Think it through` |
-| Under the heading | `An AI that asks you questions. It does not score you or argue to win, and it can be wrong.` |
+| Under the heading | `You are talking to an AI, not a person. It asks you questions. It does not score you or argue to win, and it can be wrong.` |
 | Empty | `Say what is on your mind: a question from a reading, something you disagree with, or a decision you are not sure about.` |
 | While waiting | `Thinking…` |
 | Under the field | `20 messages a day. Kept on this device only.` |
