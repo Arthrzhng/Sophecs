@@ -6996,17 +6996,31 @@ Open, for Arthur:
 
 ### The corner chat: who made it, and no dashes (2026-12-01)
 
-Arthur sent the chat's first three messages on production. All three were
-answered, reserved and settled in `ai_calls` (about $0.004 each, about two
-seconds each), with no error logged. Asked "who made you", it answered
-"I was built by a team of developers for Sophecs", which it made up: the
-prompt said to say it is an AI and nothing about who built it. Its replies
-also used em dashes, which the site's own writing does not.
+Arthur sent the chat's first three messages on production and sent a
+screenshot of the replies. Read from `ai_calls` where `kind = 'chat'` at
+18:17 UTC: three rows, all counted, all settled, about $0.004 each and
+about two seconds each. Vercel's runtime errors for the hour before showed
+none.
+
+In the screenshot, asked "who made you", the chat answered "I was built by
+a team of developers for Sophecs", which it made up: the prompt said to
+say it is an AI and nothing about who built it. Its replies also used em
+dashes.
 
 Arthur, offered a line naming the model's maker: "no need for anthropic,
 but say sophecs is built solo". So `chat.v1.md` now says that Sophecs, and
 the chat as part of it, were built by one person working alone, not by a
-team or a company, and to invent no details; and it forbids a dash as
-punctuation. The file keeps its name and `prompt_version` stays `chat.v1`:
-the three calls before this change are the only ones made under the
-earlier text.
+team or a company. Review found that this alone would have the model deny,
+to a reader who asks which AI it is, that a company made the model. So it
+also says the model it runs on was made by an AI company: it need not
+bring this up or name the company, and it must not deny it when asked.
+Naming no company is Arthur's instruction; never denying one is the
+product's honesty.
+
+The rule against a dash as punctuation was offered to Arthur in the same
+message; his answer spoke only to the first change. It is in, and is his
+to strike.
+
+The file keeps its name and `prompt_version` stays `chat.v1`. Rows in
+`ai_calls` made before #126 merged (2026-12-01, about 18:40 UTC), three
+when this was written, were answered under the earlier text.
