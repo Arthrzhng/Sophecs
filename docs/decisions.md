@@ -7058,8 +7058,11 @@ and answered: "Build a forum feature".
   stops all AI) stops it, and it is held to the monthly budget and the
   screen's daily cap of 8 per reader. A post the screen could not reach stays
   pending, shown to its author, and is screened again when they next open
-  the thread (`rescreenOwnPending`): at most two a visit, only once it is
-  two minutes old, each call short and not retried.
+  the thread (`rescreenOwnPending`), at most two a visit. Each re-screen
+  first claims the row (`screen_started_at`, moved only if no screen has
+  started in ten minutes), so a reload or a second tab never pays for the
+  same post twice, and a post's first screen is bounded (30 s, one retry)
+  so the claim always outlasts it.
 - **Limits.** 8 questions and answers together per reader per 24 hours
   (`WRITES_PER_DAY`), counted and written in one step by `forum_write`
   (migration 0032) under a lock per author, so a burst of requests sent at
@@ -7088,5 +7091,13 @@ and answered: "Build a forum feature".
   deletes the sample answers and leaves the question.
 
 What waits on Arthur: applying 0032 to production (a); the hundred answers'
-text (e); running the seed against production (a); turning `FORUM` on in
-Vercel, which publishes the forum (c) and starts screening calls (d).
+text (e); running the seed against production (a); whether the forum may
+open before there is a review tool, since nothing yet reads
+`forum_reports`, tells anyone a post was held or reported, or restores a
+post that reports took down, so "held for review" would be kept by hand
+in the database (part of (c)); whether the samples' explanation that the
+thread's line links to ("Sample accounts are run by AI. They show what
+arguing here looks like.") also covers forum answers, which have no
+account and argue with nobody, or wants wording of their own (e); and
+turning `FORUM` on in Vercel, which publishes the forum (c) and starts
+screening calls (d).

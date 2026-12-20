@@ -1,5 +1,5 @@
 {
-  "_note": "Arthur, 2026-12-20: a thread asking 'What should matter most in a human life?' with around a hundred responses. Every post is an AI sample (is_sample), shown with the AI tag. Written for this branch, not by the judge or any paid call. The text is a content decision for Arthur, (e), before scripts/seed-forum.ts writes it anywhere.",
+  "_note": "Arthur, 2026-12-20: a thread asking 'What should matter most in a human life?' with around a hundred responses. Every post is an AI sample (is_sample). The thread says once that it contains sample responses; no post is tagged on its own. Written for this branch, not by the judge or any paid call. The text is a content decision for Arthur, (e), before scripts/seed-forum.ts writes it anywhere.",
   "thread": {
     "id": "whatmatters",
     "title": "What should matter most in a human life?",

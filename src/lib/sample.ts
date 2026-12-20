@@ -51,8 +51,9 @@ export const SCHOOLS_SAMPLE_LINE = "Includes sample accounts, run by AI, whose m
 // each answer. Arthur, 2026-12-20: "for the responses to the thread, just
 // say it contains sample responses but no need to list an individual
 // response as a sample because that distracts from the quality of the
-// responses." The words "sample responses" open /how-it-works#samples,
-// which says they are run by AI.
+// responses." The words "sample responses" open the samples' explanation
+// (SAMPLES_HREF: /how-it-works#samples on a SIX_SCHOOLS build,
+// /method#samples on one without), which says they are run by AI.
 export const FORUM_SAMPLE_LINE = { before: "This thread contains ", link: "sample responses", after: "." } as const;
 
 // The small mark on a sample page's share and preview images, which travel

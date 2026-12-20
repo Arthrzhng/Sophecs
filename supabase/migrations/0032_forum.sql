@@ -78,6 +78,11 @@ create table public.forum_threads (
   screen_result text not null default 'pending'
     check (screen_result in ('pending','ok','flagged','removed')),
   screen_reason text check (char_length(screen_reason) <= 300),
+  -- When a screen of this row last started: the claim that stops two
+  -- requests paying to screen the same row at once (screenRow,
+  -- src/lib/forum-data.ts). Set when the row is written, by the request
+  -- that screens it first.
+  screen_started_at timestamptz not null default now(),
   created_at timestamptz not null default now(),
   -- Moved forward by each post shown, so the list can put the threads
   -- with something new at the top.
@@ -96,9 +101,10 @@ create table public.forum_posts (
     check (screen_result in ('pending','ok','flagged','removed')),
   screen_reason text check (char_length(screen_reason) <= 300),
   is_sample boolean not null default false,
+  screen_started_at timestamptz not null default now(),
   created_at timestamptz not null default now(),
-  -- A sample has no author account, and always a school: the tag and the
-  -- school are all a reader is shown of it.
+  -- A sample has no author account, and always a school, which is all a
+  -- reader is shown of who wrote it.
   check (not is_sample or (author_id is null and school is not null))
 );
 create index forum_posts_thread_idx on public.forum_posts (thread_id, created_at);

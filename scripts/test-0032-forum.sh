@@ -129,16 +129,33 @@ for role in anon authenticated; do
   expect "$role cannot call forum_write" \
     "$(as_role $role "select $W('post', 'x$role', '$U3', 'stoicism', 't1', null, 'Twenty characters at the least.', 99)" 2>&1 | grep -c 'permission denied' || true)" "1"
 done
-# A burst: twenty calls at once for one author whose limit is five. Each
-# runs in its own session, as concurrent requests would.
+# The lock, shown deterministically (review of #128, pass 2, finding 1):
+# session A writes the author's one allowed post and holds its transaction
+# open for two seconds; session B, for the same author, starts half a
+# second in. With the lock B waits for A to commit, counts A's row and is
+# refused; without it B counts nothing yet and writes a second post.
 U4=00000000-0000-0000-0000-000000000004
 q "insert into auth.users (id) values ('$U4')" >/dev/null
+psql -X -At -q -d "$DB" -c "begin; select $W('post', 'lockA', '$U4', 'ubuntu', 't1', null, 'Twenty characters at the least.', 1); select pg_sleep(2); commit;" >/dev/null 2>&1 &
+A=$!
+sleep 0.5
+B="$(q "select $W('post', 'lockB', '$U4', 'ubuntu', 't1', null, 'Twenty characters at the least.', 1)")"
+wait "$A"
+expect "a second session for the same author waits for the first, and is refused" "$B" "limit"
+expect "so one post was written, not two" "$(q "select count(*) from public.forum_posts where author_id = '$U4'")" "1"
+q "delete from public.forum_posts where author_id = '$U4'" >/dev/null
+# And a burst: twenty calls at once, a limit of five.
 for i in $(seq 1 20); do
   psql -X -At -d "$DB" -c "select $W('post', 'burst$i', '$U4', 'ubuntu', 't1', null, 'Twenty characters at the least.', 5)" >/dev/null 2>&1 &
 done
 wait
 expect "a burst of twenty calls writes five" "$(q "select count(*) from public.forum_posts where author_id = '$U4'")" "5"
 q "delete from public.forum_posts where id like 'w%' or author_id = '$U4'" >/dev/null
+
+# 4c. The screen claim: a row is written with its first screen's claim.
+expect "a written post carries its first screen's claim" \
+  "$(q "insert into public.forum_posts (id, thread_id, body) values ('c1', 't1', 'Twenty characters at the least.') returning (now() - screen_started_at) < interval '1 minute'" | head -1)" "t"
+q "delete from public.forum_posts where id = 'c1'" >/dev/null
 q "delete from public.forum_threads where id = 'w2'" >/dev/null
 
 # 5. Account deletion.

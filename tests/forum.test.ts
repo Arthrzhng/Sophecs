@@ -13,6 +13,7 @@ function table(name: string) {
   const filters: ((r: Row) => boolean)[] = [];
   let mode: "select" | "update" | "insert" = "select";
   let head = false;
+  let returning = false;
   let patch: Row = {};
   let limit = Infinity;
   const orders: [string, boolean][] = [];
@@ -20,8 +21,9 @@ function table(name: string) {
   const matching = () => rows().filter((r) => filters.every((f) => f(r)));
   const run = () => {
     if (mode === "update") {
-      for (const r of matching()) Object.assign(r, patch);
-      return { data: null, error: null };
+      const hit = matching();
+      for (const r of hit) Object.assign(r, patch);
+      return { data: returning ? hit.map((r) => ({ id: r.id })) : null, error: null };
     }
     let out = [...matching()];
     for (const [col, asc] of [...orders].reverse()) {
@@ -32,6 +34,7 @@ function table(name: string) {
   };
   const q = {
     select(_cols: string, opts?: { head?: boolean }) {
+      if (mode === "update") returning = true;
       head = Boolean(opts?.head);
       return q;
     },
@@ -105,7 +108,8 @@ async function rpc(name: string, args: Row) {
     args.p_kind === "thread"
       ? { id: args.p_id, author_id: args.p_author, school: args.p_school, title: args.p_title, body: args.p_body, screen_result: "pending", last_post_at: new Date().toISOString() }
       : { id: args.p_id, thread_id: args.p_thread_id, author_id: args.p_author, school: args.p_school, body: args.p_body, screen_result: "pending", is_sample: false };
-  (db[args.p_kind === "thread" ? "forum_threads" : "forum_posts"] ??= []).push({ created_at: new Date().toISOString(), ...row });
+  const now = new Date().toISOString();
+  (db[args.p_kind === "thread" ? "forum_threads" : "forum_posts"] ??= []).push({ created_at: now, screen_started_at: now, ...row });
   return { data: "ok", error: null };
 }
 const fake = { from: table, rpc };
@@ -133,7 +137,7 @@ import {
   forumDate,
   visibleTo,
 } from "@/lib/forum";
-import { RESCREEN_MIN_AGE_MS, createPost, createThread, getThread, listThreads, report, rescreenOwnPending } from "@/lib/forum-data";
+import { SCREEN_CLAIM_MS, createPost, createThread, getThread, listThreads, report, rescreenOwnPending } from "@/lib/forum-data";
 import { SCREEN_DAILY_CAP } from "@/lib/screen";
 
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
@@ -214,7 +218,7 @@ describe("posting", () => {
   it("screens a post and shows it to everyone once it passes", async () => {
     const result = await createPost(fake as never, "u1", { threadId: "t1", body: longEnough });
     expect(result).toMatchObject({ ok: true, state: "ok" });
-    expect(screenAndLog).toHaveBeenCalledWith({ quotedClaim: db.forum_threads[0].title, body: longEnough, userId: "u1" });
+    expect(screenAndLog).toHaveBeenCalledWith({ quotedClaim: db.forum_threads[0].title, body: longEnough, userId: "u1" }, expect.anything());
     const seen = await getThread(fake as never, "t1", null);
     expect(seen?.posts.map((p) => p.body)).toEqual([longEnough]);
     expect(seen?.posts[0]).toMatchObject({ school: "stoicism", isOwn: false, isSample: false });
@@ -274,7 +278,7 @@ describe("posting", () => {
   it("screens a new question against itself, and lists it once it passes", async () => {
     const result = await createThread(fake as never, "u2", { title: "Is a long life a better one?", body: "" });
     expect(result).toMatchObject({ ok: true, state: "ok" });
-    expect(screenAndLog).toHaveBeenCalledWith({ quotedClaim: "Is a long life a better one?", body: "Is a long life a better one?", userId: "u2" });
+    expect(screenAndLog).toHaveBeenCalledWith({ quotedClaim: "Is a long life a better one?", body: "Is a long life a better one?", userId: "u2" }, expect.anything());
     expect((await listThreads(fake as never)).map((t) => t.title)).toContain("Is a long life a better one?");
   });
 
@@ -285,12 +289,31 @@ describe("posting", () => {
     // Not yet: a post this new may still be being screened by its own request.
     expect(await rescreenOwnPending(fake as never, "t1", "u1")).toBe(0);
     expect(screenAndLog).not.toHaveBeenCalled();
-    db.forum_posts[0].created_at = ago(RESCREEN_MIN_AGE_MS + 1000);
+    db.forum_posts[0].screen_started_at = ago(SCREEN_CLAIM_MS + 1000);
     expect(await rescreenOwnPending(fake as never, "t1", "u2")).toBe(0);
     expect(await rescreenOwnPending(fake as never, "t1", "u1")).toBe(1);
     expect(db.forum_posts[0].screen_result).toBe("ok");
     // Short and not retried: it runs while the page is drawn.
     expect(screenAndLog.mock.calls[0][1]).toEqual({ timeout: 10_000, maxRetries: 0 });
+  });
+
+  it("pays for one re-screen when two page loads come at once", async () => {
+    vi.stubEnv("KILL_SWITCH_SCREEN", "true");
+    await createPost(fake as never, "u1", { threadId: "t1", body: longEnough });
+    vi.stubEnv("KILL_SWITCH_SCREEN", "false");
+    db.forum_posts[0].screen_started_at = ago(SCREEN_CLAIM_MS + 1000);
+    // The screen is slow, so the second load starts while the first waits.
+    screenAndLog.mockImplementation(() => new Promise((r) => setTimeout(() => r({ result: "ok", reason: "", latencyMs: 1, costUsd: 0 }), 20)));
+    await Promise.all([rescreenOwnPending(fake as never, "t1", "u1"), rescreenOwnPending(fake as never, "t1", "u1")]);
+    expect(screenAndLog).toHaveBeenCalledTimes(1);
+    expect(db.forum_posts[0].screen_result).toBe("ok");
+  });
+
+  it("bounds a new post's first screen, so a re-screen's claim always outlasts it", async () => {
+    await createPost(fake as never, "u1", { threadId: "t1", body: longEnough });
+    expect(screenAndLog.mock.calls[0][1]).toEqual({ timeout: 30_000, maxRetries: 1 });
+    // Two tries of 30 s each, with room to spare, inside the claim.
+    expect(2 * 30_000 * 2).toBeLessThan(SCREEN_CLAIM_MS);
   });
 });
 

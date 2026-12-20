@@ -79,9 +79,12 @@ function shownSchool(school: string | null): SchoolId | null {
 
 const LIST_LIMIT = 50;
 // Answers read for one page, and for the list's counts. Supabase's REST API
-// returns at most 1000 rows a request whatever is asked, so these say the
-// ceiling out loud; past it the oldest are shown and the count stops
-// there. The first question has 100.
+// returns at most 1000 rows a request whatever is asked, so this says the
+// ceiling out loud. On a thread page, past it the oldest 1000 are shown.
+// On the list the 1000 are shared across every listed thread and taken in
+// no order, so once the listed threads hold more than 1000 shown answers
+// between them any count may be short. The first question has 100; a
+// count per thread is the fix when that is near.
 const POSTS_LIMIT = 1000;
 
 export async function listThreads(admin: SupabaseClient): Promise<ThreadSummary[]> {
@@ -215,11 +218,27 @@ async function writeUnderLimit(
   return data === "limit" ? OVER_DAY : null;
 }
 
+// How long a screen's claim on a row holds (screen_started_at, migration
+// 0032). A row's first screen is claimed by the insert itself and runs
+// with FIRST_SCREEN_REQUEST, at most about a minute in all, so a re-screen
+// never starts while it might still be running; the daily re-screening
+// job waits ten minutes for the same reason (src/lib/rescreen.ts).
+export const SCREEN_CLAIM_MS = 10 * 60 * 1000;
+const FIRST_SCREEN_REQUEST = { timeout: 30_000, maxRetries: 1 };
+// A re-screen runs while the page is drawn, so each call is short and not
+// retried, as the daily job's calls are.
+const RESCREEN_REQUEST = { timeout: 10_000, maxRetries: 0 };
+
 /**
  * Screens a row already written as pending, and records the outcome.
  * Paused, over budget, over the screen's daily cap or a failed call all
  * leave it pending, shown to its author alone; it is screened again the
  * next time they open the thread (rescreenOwnPending).
+ *
+ * A re-screen (`rescreen`) first claims the row: it moves
+ * screen_started_at to now only if no screen has started in the last
+ * SCREEN_CLAIM_MS, and screens only if that update took. Two page loads
+ * at once, a reload or a second tab, so pay for one screen, not two.
  */
 async function screenRow(
   admin: SupabaseClient,
@@ -229,7 +248,7 @@ async function screenRow(
   quotedClaim: string,
   body: string,
   threadId: string,
-  request?: { timeout: number; maxRetries: number }
+  rescreen: boolean
 ): Promise<ScreenState> {
   // Either switch stops it: KILL_SWITCH_SCREEN, the screen's own, and
   // KILL_SWITCH_JUDGE, which stops all AI (Arthur, 2026-11-09, item 23).
@@ -245,11 +264,20 @@ async function screenRow(
     .gte("created_at", since);
   if (countError || (count ?? 0) >= SCREEN_DAILY_CAP) return "pending";
 
+  if (rescreen) {
+    const { data: claimed, error: claimError } = await admin
+      .from(table)
+      .update({ screen_started_at: new Date().toISOString() })
+      .eq("id", id)
+      .eq("screen_result", "pending")
+      .lt("screen_started_at", new Date(Date.now() - SCREEN_CLAIM_MS).toISOString())
+      .select("id");
+    if (claimError || !claimed || claimed.length === 0) return "pending";
+  }
+
   let screen;
   try {
-    screen = request
-      ? await screenAndLog({ quotedClaim, body, userId }, request)
-      : await screenAndLog({ quotedClaim, body, userId });
+    screen = await screenAndLog({ quotedClaim, body, userId }, rescreen ? RESCREEN_REQUEST : FIRST_SCREEN_REQUEST);
   } catch (err) {
     console.error("[forum] screen failed:", err instanceof ScreenError ? err.message : String(err));
     return "pending";
@@ -289,7 +317,7 @@ export async function createThread(
   const refused = await writeUnderLimit(admin, { kind: "thread", id, userId, school, threadId: null, title, body });
   if (refused) return { ok: false, message: refused };
   // A new question is screened against itself: there is nothing it answers.
-  const state = await screenRow(admin, "forum_threads", id, userId, title, body ? `${title}\n\n${body}` : title, id);
+  const state = await screenRow(admin, "forum_threads", id, userId, title, body ? `${title}\n\n${body}` : title, id, false);
   return { ok: true, id, state };
 }
 
@@ -317,19 +345,11 @@ export async function createPost(
   const id = newId();
   const refused = await writeUnderLimit(admin, { kind: "post", id, userId, school, threadId: thread.id as string, title: null, body });
   if (refused) return { ok: false, message: refused };
-  const state = await screenRow(admin, "forum_posts", id, userId, thread.title as string, body, thread.id as string);
+  const state = await screenRow(admin, "forum_posts", id, userId, thread.title as string, body, thread.id as string, false);
   return { ok: true, id, state };
 }
 
 const RESCREEN_PER_VISIT = 2;
-// Only a post at least this old: one written moments ago may still be
-// being screened by the request that wrote it, in this tab or another,
-// and screening it twice would be paid for twice (rescreen.ts waits for
-// the same reason).
-export const RESCREEN_MIN_AGE_MS = 2 * 60 * 1000;
-// It runs while the page is drawn, so each call is short and not retried,
-// as the daily re-screening job's calls are (src/lib/rescreen.ts).
-const RESCREEN_REQUEST = { timeout: 10_000, maxRetries: 0 };
 
 /**
  * The reader's own posts in this thread that are still pending, screened
@@ -344,7 +364,7 @@ export async function rescreenOwnPending(
 ): Promise<number> {
   const { data: thread } = await admin
     .from("forum_threads")
-    .select("id, title, body, author_id, screen_result, created_at")
+    .select("id, title, body, author_id, screen_result")
     .eq("id", threadId)
     .maybeSingle();
   if (!thread) return 0;
@@ -352,9 +372,8 @@ export async function rescreenOwnPending(
   // own screen is the only one to try.
   if (thread.screen_result === "pending") {
     if (thread.author_id !== userId) return 0;
-    if (Date.now() - new Date(thread.created_at as string).getTime() < RESCREEN_MIN_AGE_MS) return 0;
     const body = thread.body ? `${thread.title}\n\n${thread.body}` : (thread.title as string);
-    const state = await screenRow(admin, "forum_threads", threadId, userId, thread.title as string, body, threadId, RESCREEN_REQUEST);
+    const state = await screenRow(admin, "forum_threads", threadId, userId, thread.title as string, body, threadId, true);
     return state === "pending" ? 0 : 1;
   }
   if (thread.screen_result !== "ok") return 0;
@@ -365,11 +384,11 @@ export async function rescreenOwnPending(
     .eq("thread_id", threadId)
     .eq("author_id", userId)
     .eq("screen_result", "pending")
-    .lt("created_at", new Date(Date.now() - RESCREEN_MIN_AGE_MS).toISOString())
+    .lt("screen_started_at", new Date(Date.now() - SCREEN_CLAIM_MS).toISOString())
     .order("created_at", { ascending: true })
     .limit(RESCREEN_PER_VISIT);
   for (const p of pending ?? []) {
-    const state = await screenRow(admin, "forum_posts", p.id as string, userId, thread.title as string, p.body as string, threadId, RESCREEN_REQUEST);
+    const state = await screenRow(admin, "forum_posts", p.id as string, userId, thread.title as string, p.body as string, threadId, true);
     if (state !== "pending") changed++;
   }
   return changed;
