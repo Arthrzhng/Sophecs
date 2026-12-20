@@ -1,0 +1,186 @@
+// The forum's first question and its sample answers.
+//
+//   npm run seed:forum                                   check the file; no network
+//   npm run seed:forum -- --expected-project-ref <ref>   the same, and read the target
+//   npm run seed:forum -- --expected-project-ref <ref> --execute
+//   npm run seed:forum -- --expected-project-ref <ref> --teardown
+//
+// Arthur, 2026-12-20: a thread asking "What should matter most in a human
+// life?" with around a hundred responses. The question and the answers are
+// in scripts/seed/forum/what-matters-most.json. The question is the site's
+// own (no author, no school). Every answer is a sample post: is_sample, no
+// author account, a school. The thread says once that it holds sample
+// responses, and no answer is tagged on its own (Arthur, 2026-12-20;
+// FORUM_SAMPLE_LINE, src/lib/sample.ts).
+//
+// Writing them to production is two of Arthur's decisions: the text is
+// (e), and the write is (a), on a database migration 0032 has reached,
+// which is (a) too. This script does nothing but read without --execute or
+// --teardown, and neither runs unless --expected-project-ref names the
+// project the credentials point at.
+//
+// --execute is safe to run twice. The thread and every post have fixed
+// ids, and a row that is already there is left alone, so a second run
+// writes nothing. It writes no genuine row and changes none.
+//
+// --teardown deletes this thread's sample posts and nothing else: the
+// question stays, with whatever readers wrote under it. To remove the
+// question as well, see supabase/rollback/0032_forum.down.sql, which drops
+// the forum only while it holds nothing a reader wrote.
+//
+// Credentials come from the environment, NEXT_PUBLIC_SUPABASE_URL and
+// SUPABASE_SERVICE_ROLE_KEY, never a flag.
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { createClient } from "@supabase/supabase-js";
+import { POST_MAX, POST_MIN, TITLE_MAX, TITLE_MIN } from "../src/lib/forum";
+import { ALL_SCHOOL_IDS } from "../src/lib/school-registry.drafts";
+import type { SchoolId } from "../src/lib/types";
+
+export const SEED_FILE = join(process.cwd(), "scripts/seed/forum/what-matters-most.json");
+
+// Every school, drafts included: a sample answer may be under any of the
+// six, and the pages leave out one this build does not show.
+const SCHOOLS: readonly SchoolId[] = ALL_SCHOOL_IDS;
+
+export interface ForumSeed {
+  thread: { id: string; title: string; body: string };
+  posts: { school: SchoolId; body: string }[];
+}
+
+/** The post ids: fixed, so a second run finds what the first wrote. */
+export function seedPostId(threadId: string, index: number): string {
+  return `${threadId}-${String(index + 1).padStart(3, "0")}`;
+}
+
+/** Every reason the file cannot be written, or none. */
+export function seedProblems(seed: ForumSeed): string[] {
+  const problems: string[] = [];
+  const t = seed.thread;
+  if (!/^[a-z0-9-]{6,32}$/.test(t.id)) problems.push(`thread id ${t.id} is not 6 to 32 of a-z, 0-9 and -`);
+  if (t.title.length < TITLE_MIN || t.title.length > TITLE_MAX) problems.push("thread title is out of bounds");
+  seed.posts.forEach((p, i) => {
+    const where = `post ${i + 1}`;
+    if (!SCHOOLS.includes(p.school)) problems.push(`${where}: unknown school ${p.school}`);
+    if (p.body !== p.body.trim()) problems.push(`${where}: leading or trailing space`);
+    if (p.body.length < POST_MIN || p.body.length > POST_MAX) problems.push(`${where}: ${p.body.length} characters`);
+    // The forum's own rules for readers (FORUM_RULES_COPY), and the
+    // house style: no links, no dashes standing in for punctuation.
+    if (/https?:|www\.|@/.test(p.body)) problems.push(`${where}: a link or handle`);
+    if (/[\u2013\u2014]/.test(p.body)) problems.push(`${where}: an en or em dash`);
+  });
+  const bodies = new Set(seed.posts.map((p) => p.body));
+  if (bodies.size !== seed.posts.length) problems.push("two posts are the same");
+  return problems;
+}
+
+export function readSeed(file: string = SEED_FILE): ForumSeed {
+  return JSON.parse(readFileSync(file, "utf-8")) as ForumSeed;
+}
+
+function flag(args: string[], name: string): string | null {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? (args[i + 1] ?? null) : null;
+}
+
+async function run(args: string[]) {
+  const seed = readSeed();
+  const problems = seedProblems(seed);
+  const counts = SCHOOLS.map((s) => `${s} ${seed.posts.filter((p) => p.school === s).length}`).join(", ");
+  console.log(`"${seed.thread.title}": ${seed.posts.length} sample posts (${counts}).`);
+  if (problems.length > 0) {
+    console.error(problems.join("\n"));
+    process.exit(1);
+  }
+
+  const execute = args.includes("--execute");
+  const teardown = args.includes("--teardown");
+  if (execute && teardown) throw new Error("--execute and --teardown together");
+  const ref = flag(args, "expected-project-ref");
+  if (!ref) {
+    if (execute || teardown) throw new Error("--expected-project-ref is required to write");
+    console.log("File checked. Nothing read or written: no --expected-project-ref.");
+    return;
+  }
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  const actual = /^https:\/\/([a-z]{20})\.supabase\.co\/?$/.exec(url)?.[1];
+  if (!actual || !key) throw new Error("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set");
+  if (actual !== ref) throw new Error(`--expected-project-ref ${ref} is not the project the credentials point at`);
+  const admin = createClient(url, key, { auth: { persistSession: false } });
+
+  const { error: tableError } = await admin.from("forum_threads").select("id", { head: true, count: "exact" });
+  if (tableError) throw new Error(`the forum tables cannot be read (is migration 0032 applied?): ${tableError.message}`);
+
+  const ids = seed.posts.map((_, i) => seedPostId(seed.thread.id, i));
+  const { data: thread } = await admin.from("forum_threads").select("id, author_id").eq("id", seed.thread.id).maybeSingle();
+  const { data: existing } = await admin.from("forum_posts").select("id, is_sample").in("id", ids);
+  const there = new Map((existing ?? []).map((r) => [r.id as string, Boolean(r.is_sample)]));
+  // An id this run would use that is a reader's post is not this script's
+  // to touch, in either direction.
+  const notOurs = [...there].filter(([, sample]) => !sample).map(([id]) => id);
+  if (notOurs.length > 0 || (thread && thread.author_id !== null)) {
+    throw new Error(`ids this script uses belong to readers' rows: ${[...notOurs, ...(thread?.author_id ? [seed.thread.id] : [])].join(", ")}`);
+  }
+  console.log(`Target ${ref}: thread ${thread ? "present" : "absent"}, ${there.size} of ${ids.length} sample posts present.`);
+
+  if (teardown) {
+    const { error, count } = await admin
+      .from("forum_posts")
+      .delete({ count: "exact" })
+      .eq("thread_id", seed.thread.id)
+      .eq("is_sample", true);
+    if (error) throw new Error(error.message);
+    console.log(`Deleted ${count ?? 0} sample posts. The question stays.`);
+    return;
+  }
+  if (!execute) {
+    console.log("Read only. --execute writes what is absent.");
+    return;
+  }
+
+  if (!thread) {
+    const { error } = await admin.from("forum_threads").insert({
+      id: seed.thread.id,
+      author_id: null,
+      school: null,
+      title: seed.thread.title,
+      body: seed.thread.body,
+      screen_result: "ok",
+    });
+    if (error) throw new Error(`thread: ${error.message}`);
+  }
+  // Each a second after the last, in the file's order, so the page shows
+  // them in that order. Dated now: they were written now.
+  const start = Date.now();
+  const rows = seed.posts
+    .map((p, i) => ({
+      id: ids[i],
+      thread_id: seed.thread.id,
+      author_id: null,
+      school: p.school,
+      body: p.body,
+      screen_result: "ok",
+      is_sample: true,
+      created_at: new Date(start + i * 1000).toISOString(),
+    }))
+    .filter((r) => !there.has(r.id));
+  if (rows.length > 0) {
+    const { error } = await admin.from("forum_posts").insert(rows);
+    if (error) throw new Error(`posts: ${error.message}`);
+    await admin
+      .from("forum_threads")
+      .update({ last_post_at: rows[rows.length - 1].created_at })
+      .eq("id", seed.thread.id);
+  }
+  console.log(`Wrote ${thread ? 0 : 1} thread and ${rows.length} sample posts.`);
+}
+
+if (process.argv[1]?.endsWith("seed-forum.ts")) {
+  run(process.argv.slice(2)).catch((err) => {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  });
+}

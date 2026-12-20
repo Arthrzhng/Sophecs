@@ -94,6 +94,9 @@ are published at `/how-it-works` (on a build without the flag,
 - `content/modules/`: six longer teaching units, one per school, plus a
   README documenting the schema. `/lessons` grows a Modules section from
   them. It was empty when this section was written.
+- `src/lib/forum.ts` and `src/lib/forum-data.ts`: the forum at `/forum`, built
+  only with `FORUM=1` and needing migration 0032 (`docs/decisions.md`, "The
+  forum"). Its first question and sample answers are in `scripts/seed/forum/`.
 - `src/lib/supabase/`: the Supabase clients. There is no fixtures fallback;
   without credentials the backed features degrade as listed above.
 - `src/lib/elo.ts`: Elo, K=32.
@@ -112,7 +115,8 @@ No dark mode. The written plan is in `design/tokens.md` and
 ## Not built
 
 No real-time features, notifications, payments, or moderation queue beyond
-the counterpart reply screening. There is no evidence yet that any of this
+the reply screening that counterpart replies and forum posts share, and the
+forum's reports. There is no evidence yet that any of this
 improves anyone's reasoning, and the site makes no such claim. A further
 school is mostly a content change, since everything is keyed by school id;
 the three added at the launch also needed their criteria approved and a

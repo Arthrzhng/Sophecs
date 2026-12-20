@@ -7024,3 +7024,80 @@ to strike.
 The file keeps its name and `prompt_version` stays `chat.v1`. Rows in
 `ai_calls` made before #126 merged (2026-12-01, about 18:40 UTC), three
 when this was written, were answered under the earlier text.
+
+### The forum (2026-12-20)
+
+Arthur asked whether there was a forum thread asking "What should matter
+most in a human life?", and if not to make one with around a hundred
+responses. There was no forum on `main` (checked by searching the routes,
+components and migrations), so he was offered a debate motion or a forum,
+and answered: "Build a forum feature".
+
+- **Where it lives.** `/forum` lists questions; `/forum/[id]` is a
+  question and its answers. `src/lib/forum.ts` holds the rules,
+  `src/lib/forum-data.ts` every read and write, `src/app/forum/actions.ts`
+  the three server actions.
+- **Off unless `FORUM=1`.** A build flag handed over as `PHILOSOPHY_CHAT`
+  is (`next.config.ts`), because the header's link is in a client
+  component. Without it `/forum` is a 404 and the header is unchanged.
+- **The tables.** Migration 0032: `forum_threads`, `forum_posts`,
+  `forum_reports`. Row level security on, no policy, and every privilege
+  revoked from `anon` and `authenticated`, so the public key reaches none
+  of it; the server reads and writes with the admin client after checking
+  who is asking. Applying it to production is Arthur's (a). Until it is
+  applied the forum must stay off: with the flag on and no tables, the
+  pages would show an empty forum and every post would fail to save.
+- **No names.** An answer is shown under the school it was written from,
+  copied from the author's profile when they post. A reader with no school
+  yet is sent to the quiz. A school this build does not show is never
+  named: a post under one is left out for everyone but its author.
+- **Screening.** Every question and answer is written `pending`, then
+  screened by the counterpart replies' screen (`src/lib/screen.ts`,
+  `content/prompts/screen.v1.md`, unchanged), and shown to others only once
+  it passes. Either `KILL_SWITCH_SCREEN` or `KILL_SWITCH_JUDGE` (which
+  stops all AI) stops it, and it is held to the monthly budget and the
+  screen's daily cap of 8 per reader. A post the screen could not reach stays
+  pending, shown to its author, and is screened again when they next open
+  the thread (`rescreenOwnPending`), at most two a visit. Each re-screen
+  first claims the row (`screen_started_at`, moved only if no screen has
+  started in ten minutes), so a reload or a second tab never pays for the
+  same post twice, and a post's first screen is bounded (30 s, one retry)
+  so the claim always outlasts it.
+- **Limits.** 8 questions and answers together per reader per 24 hours
+  (`WRITES_PER_DAY`), counted and written in one step by `forum_write`
+  (migration 0032) under a lock per author, so a burst of requests sent at
+  once cannot pass it. The screen's cap of 8 is shared with counterpart
+  replies, so a reader who has also replied there today can have forum
+  posts that wait, unscreened, until a later visit. Three readers' reports take a post down until someone
+  looks (`REPORTS_TO_HIDE`). A reader can report only what the page shows
+  them: not their own, not the site's question, and nothing in a thread
+  they cannot see. There is no review tool yet: nothing restores a post
+  that reports took down or the screen held, so "held for review" is a
+  promise someone has to keep by hand in the database until there is one.
+- **The first question.** `scripts/seed/forum/what-matters-most.json`: the
+  question, asked by the site, and 100 answers, 17 each from Stoicism,
+  Utilitarianism, Virtue Ethics and Confucianism and 16 each from Ubuntu
+  and Buddhist Ethics. Every answer is a sample post (`is_sample`, no
+  author account). The thread says once that it "contains sample
+  responses", linked to the samples' explanation, and no answer carries a
+  tag of its own. Arthur, 2026-12-20, on first seeing the plan: "just say it
+  contains sample responses but no need to list an individual response as
+  a sample because that distracts from the quality of the responses."
+  None claims an age, a family
+  or a past ("Never present a sample as a person", 2026-11-08), which
+  `tests/forum.test.ts` holds. They were written for this branch, by no
+  paid call. `npm run seed:forum` checks the file, and writes it only with
+  `--expected-project-ref` naming the target and `--execute`; `--teardown`
+  deletes the sample answers and leaves the question.
+
+What waits on Arthur: applying 0032 to production (a); the hundred answers'
+text (e); running the seed against production (a); whether the forum may
+open before there is a review tool, since nothing yet reads
+`forum_reports`, tells anyone a post was held or reported, or restores a
+post that reports took down, so "held for review" would be kept by hand
+in the database (part of (c)); whether the samples' explanation that the
+thread's line links to ("Sample accounts are run by AI. They show what
+arguing here looks like.") also covers forum answers, which have no
+account and argue with nobody, or wants wording of their own (e); and
+turning `FORUM` on in Vercel, which publishes the forum (c) and starts
+screening calls (d).
