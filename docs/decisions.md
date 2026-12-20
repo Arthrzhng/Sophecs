@@ -7054,19 +7054,33 @@ and answered: "Build a forum feature".
 - **Screening.** Every question and answer is written `pending`, then
   screened by the counterpart replies' screen (`src/lib/screen.ts`,
   `content/prompts/screen.v1.md`, unchanged), and shown to others only once
-  it passes. It shares that screen's kill switch, the monthly budget and its
-  daily cap of 8 per reader. A post the screen could not reach stays
+  it passes. Either `KILL_SWITCH_SCREEN` or `KILL_SWITCH_JUDGE` (which
+  stops all AI) stops it, and it is held to the monthly budget and the
+  screen's daily cap of 8 per reader. A post the screen could not reach stays
   pending, shown to its author, and is screened again when they next open
-  the thread (`rescreenOwnPending`), at most two a visit.
+  the thread (`rescreenOwnPending`): at most two a visit, only once it is
+  two minutes old, each call short and not retried.
 - **Limits.** 8 questions and answers together per reader per 24 hours
-  (`WRITES_PER_DAY`), so a post is never written past the screen's cap
-  only to wait. Three readers' reports take a post down until someone
-  looks (`REPORTS_TO_HIDE`); a reader cannot report their own.
+  (`WRITES_PER_DAY`), counted and written in one step by `forum_write`
+  (migration 0032) under a lock per author, so a burst of requests sent at
+  once cannot pass it. The screen's cap of 8 is shared with counterpart
+  replies, so a reader who has also replied there today can have forum
+  posts that wait, unscreened, until a later visit. Three readers' reports take a post down until someone
+  looks (`REPORTS_TO_HIDE`). A reader can report only what the page shows
+  them: not their own, not the site's question, and nothing in a thread
+  they cannot see. There is no review tool yet: nothing restores a post
+  that reports took down or the screen held, so "held for review" is a
+  promise someone has to keep by hand in the database until there is one.
 - **The first question.** `scripts/seed/forum/what-matters-most.json`: the
   question, asked by the site, and 100 answers, 17 each from Stoicism,
   Utilitarianism, Virtue Ethics and Confucianism and 16 each from Ubuntu
   and Buddhist Ethics. Every answer is a sample post (`is_sample`, no
-  author account), shown with the "AI" tag; none claims an age, a family
+  author account). The thread says once that it "contains sample
+  responses", linked to the samples' explanation, and no answer carries a
+  tag of its own. Arthur, 2026-12-20, on first seeing the plan: "just say it
+  contains sample responses but no need to list an individual response as
+  a sample because that distracts from the quality of the responses."
+  None claims an age, a family
   or a past ("Never present a sample as a person", 2026-11-08), which
   `tests/forum.test.ts` holds. They were written for this branch, by no
   paid call. `npm run seed:forum` checks the file, and writes it only with

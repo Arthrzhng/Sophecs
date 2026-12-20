@@ -51,6 +51,10 @@ function table(name: string) {
       filters.push((r) => String(r[col]) >= v);
       return q;
     },
+    lt(col: string, v: string) {
+      filters.push((r) => String(r[col]) < v);
+      return q;
+    },
     order(col: string, opts: { ascending: boolean }) {
       orders.push([col, opts.ascending]);
       return q;
@@ -59,9 +63,10 @@ function table(name: string) {
       limit = n;
       return q;
     },
-    async maybeSingle() {
+    // Generic, as supabase-js's is, so a typed call site compiles.
+    async maybeSingle<T = Row>(): Promise<{ data: T | null; error: null }> {
       const r = run() as { data: Row[] };
-      return { data: r.data[0] ?? null, error: null };
+      return { data: (r.data[0] as T | undefined) ?? null, error: null };
     },
     update(p: Row) {
       mode = "update";
@@ -87,7 +92,23 @@ function table(name: string) {
   };
   return q;
 }
-const fake = { from: table, rpc: async () => ({ data: 0, error: null }) };
+// forum_write (migration 0032): the day's count and the insert in one step.
+// scripts/test-0032-forum.sh checks the real one, a burst of calls included.
+const rpcCalls: Row[] = [];
+async function rpc(name: string, args: Row) {
+  rpcCalls.push({ name, ...args });
+  if (name !== "forum_write") return { data: null, error: { message: `no ${name}` } };
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const mine = (t: string) => (db[t] ?? []).filter((r) => r.author_id === args.p_author && String(r.created_at) > since).length;
+  if (mine("forum_threads") + mine("forum_posts") >= (args.p_limit as number)) return { data: "limit", error: null };
+  const row =
+    args.p_kind === "thread"
+      ? { id: args.p_id, author_id: args.p_author, school: args.p_school, title: args.p_title, body: args.p_body, screen_result: "pending", last_post_at: new Date().toISOString() }
+      : { id: args.p_id, thread_id: args.p_thread_id, author_id: args.p_author, school: args.p_school, body: args.p_body, screen_result: "pending", is_sample: false };
+  (db[args.p_kind === "thread" ? "forum_threads" : "forum_posts"] ??= []).push({ created_at: new Date().toISOString(), ...row });
+  return { data: "ok", error: null };
+}
+const fake = { from: table, rpc };
 
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => fake, isAdminConfigured: () => true }));
 let overBudget = false;
@@ -112,7 +133,7 @@ import {
   forumDate,
   visibleTo,
 } from "@/lib/forum";
-import { createPost, createThread, getThread, listThreads, report, rescreenOwnPending } from "@/lib/forum-data";
+import { RESCREEN_MIN_AGE_MS, createPost, createThread, getThread, listThreads, report, rescreenOwnPending } from "@/lib/forum-data";
 import { SCREEN_DAILY_CAP } from "@/lib/screen";
 
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
@@ -136,7 +157,9 @@ beforeEach(() => {
   overBudget = false;
   screenAndLog.mockReset();
   screenAndLog.mockResolvedValue({ result: "ok", reason: "", latencyMs: 1, costUsd: 0.0006 });
+  rpcCalls.length = 0;
   vi.stubEnv("KILL_SWITCH_SCREEN", "false");
+  vi.stubEnv("KILL_SWITCH_JUDGE", "false");
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterEach(() => {
@@ -205,8 +228,14 @@ describe("posting", () => {
     expect((await getThread(fake as never, "t1", "u1"))?.posts[0]).toMatchObject({ isOwn: true, state: "pending" });
   });
 
+  it("writes through forum_write, passing the day's limit from the rules", async () => {
+    await createPost(fake as never, "u1", { threadId: "t1", body: longEnough });
+    expect(rpcCalls).toEqual([expect.objectContaining({ name: "forum_write", p_kind: "post", p_author: "u1", p_school: "stoicism", p_thread_id: "t1", p_limit: WRITES_PER_DAY })]);
+  });
+
   it.each([
-    ["the kill switch", () => vi.stubEnv("KILL_SWITCH_SCREEN", "true")],
+    ["the screen's kill switch", () => vi.stubEnv("KILL_SWITCH_SCREEN", "true")],
+    ["the switch that stops all AI", () => vi.stubEnv("KILL_SWITCH_JUDGE", "true")],
     ["the budget", () => void (overBudget = true)],
     [
       "the screen's daily cap",
@@ -253,9 +282,15 @@ describe("posting", () => {
     vi.stubEnv("KILL_SWITCH_SCREEN", "true");
     await createPost(fake as never, "u1", { threadId: "t1", body: longEnough });
     vi.stubEnv("KILL_SWITCH_SCREEN", "false");
+    // Not yet: a post this new may still be being screened by its own request.
+    expect(await rescreenOwnPending(fake as never, "t1", "u1")).toBe(0);
+    expect(screenAndLog).not.toHaveBeenCalled();
+    db.forum_posts[0].created_at = ago(RESCREEN_MIN_AGE_MS + 1000);
     expect(await rescreenOwnPending(fake as never, "t1", "u2")).toBe(0);
     expect(await rescreenOwnPending(fake as never, "t1", "u1")).toBe(1);
     expect(db.forum_posts[0].screen_result).toBe("ok");
+    // Short and not retried: it runs while the page is drawn.
+    expect(screenAndLog.mock.calls[0][1]).toEqual({ timeout: 10_000, maxRetries: 0 });
   });
 });
 
@@ -296,6 +331,25 @@ describe("reports", () => {
     expect((await getThread(fake as never, "t1", "u1"))?.posts[0].state).toBe("removed");
   });
 
+  it("refuses a report on the site's question, on an answer in a thread the reporter cannot see, and under a school this build does not show", async () => {
+    expect(await report(fake as never, "u2", { kind: "thread", id: "t1", reason: "spam" })).toMatchObject({ ok: false });
+    db.forum_threads.push({ id: "t3", author_id: "u3", school: "virtue-ethics", title: "A held question", body: "", screen_result: "flagged" });
+    db.forum_posts.push({ id: "p3", thread_id: "t3", author_id: "u3", school: "virtue-ethics", body: longEnough, screen_result: "ok", is_sample: false, created_at: ago(5000) });
+    expect(await report(fake as never, "u2", { kind: "post", id: "p3", reason: "spam" })).toMatchObject({ ok: false });
+    db.forum_posts.push({ id: "p4", thread_id: "t1", author_id: null, school: "ubuntu", body: longEnough, screen_result: "ok", is_sample: true, created_at: ago(5000) });
+    expect(await report(fake as never, "u2", { kind: "post", id: "p4", reason: "spam" })).toMatchObject({ ok: false });
+    expect(db.forum_reports).toEqual([]);
+  });
+
+  it("marks the site's question as the site's, and a reader's as never the site's", async () => {
+    db.forum_threads.push({ id: "t4", author_id: null, school: "ubuntu", title: "A reader's question, asker gone", body: "", screen_result: "ok", created_at: ago(5000), last_post_at: ago(5000) });
+    const list = await listThreads(fake as never);
+    expect(list.find((t) => t.id === "t1")).toMatchObject({ bySite: true, school: null });
+    // Ubuntu is not shown on this build: no school named, and not the site's.
+    expect(list.find((t) => t.id === "t4")).toMatchObject({ bySite: false, school: null });
+    expect(await getThread(fake as never, "t4", null)).toMatchObject({ bySite: false });
+  });
+
   it("refuses a report on your own post, or on one that is not shown", async () => {
     expect(await report(fake as never, "u1", { kind: "post", id: "p1", reason: "spam" })).toMatchObject({ ok: false });
     db.forum_posts[0].screen_result = "pending";
@@ -319,11 +373,17 @@ describe("the forum seed (scripts/seed-forum.ts)", () => {
 
   // Arthur, 2026-11-08: "Never present a sample as a person." A sample
   // answer argues; it does not claim an age, a family or a past.
+  // The same check every sample reply is held to (speaksAsPerson,
+  // src/lib/sample-reply-prompt.ts): no I, me, we, us, our or let's.
+  // Review of #128 found eleven answers it flagged when this test checked
+  // only I, me and my.
   it("never speaks as a person with a life of its own", async () => {
     const { readSeed } = await import("../scripts/seed-forum");
-    for (const p of readSeed().posts) {
-      expect(p.body).not.toMatch(/\b(I|I'm|I've|my|me|mine|myself)\b/);
-    }
+    const { speaksAsPerson } = await import("@/lib/sample-reply-prompt");
+    const flagged = readSeed()
+      .posts.map((p, i) => (speaksAsPerson(p.body) ? i + 1 : null))
+      .filter((n) => n !== null);
+    expect(flagged).toEqual([]);
   });
 
   it("catches what it is there to catch", async () => {

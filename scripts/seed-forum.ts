@@ -9,7 +9,9 @@
 // life?" with around a hundred responses. The question and the answers are
 // in scripts/seed/forum/what-matters-most.json. The question is the site's
 // own (no author, no school). Every answer is a sample post: is_sample, no
-// author account, a school, shown with the "AI" tag (src/lib/sample.ts).
+// author account, a school. The thread says once that it holds sample
+// responses, and no answer is tagged on its own (Arthur, 2026-12-20;
+// FORUM_SAMPLE_LINE, src/lib/sample.ts).
 //
 // Writing them to production is two of Arthur's decisions: the text is
 // (e), and the write is (a), on a database migration 0032 has reached,

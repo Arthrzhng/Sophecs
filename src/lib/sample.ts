@@ -47,6 +47,14 @@ export const SAMPLE_JUDGE_NOTE = "The judge did not read this argument.";
 // new label."
 export const SCHOOLS_SAMPLE_LINE = "Includes sample accounts, run by AI, whose marks are not the judge's.";
 
+// The forum: one line on a thread that holds sample answers, and no tag on
+// each answer. Arthur, 2026-12-20: "for the responses to the thread, just
+// say it contains sample responses but no need to list an individual
+// response as a sample because that distracts from the quality of the
+// responses." The words "sample responses" open /how-it-works#samples,
+// which says they are run by AI.
+export const FORUM_SAMPLE_LINE = { before: "This thread contains ", link: "sample responses", after: "." } as const;
+
 // The small mark on a sample page's share and preview images, which travel
 // without the tag beside them.
 export const SAMPLE_IMAGE_MARK = "AI sample";

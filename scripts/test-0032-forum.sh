@@ -11,8 +11,11 @@
 # and sample rules hold; a client role cannot set the sample marker; a
 # report names exactly one thing, once per reader; deleting an account
 # keeps a thread and its posts but not its reports; a second application
-# changes nothing; the rollback refuses while a reader's words are there,
-# and drops the tables once only the site's question and samples are left.
+# changes nothing; forum_write holds each author to the day's limit, under
+# a burst of calls sent at once too, and no client role can call it; the
+# rollback refuses while a reader's words are there, including a question
+# whose author has deleted their account, and drops the tables once only
+# the site's question and samples are left.
 # Drops the database at the end.
 set -euo pipefail
 
@@ -111,6 +114,33 @@ expect_has "a report naming nothing is refused" \
   "$(q "insert into public.forum_reports (id, reporter_id, reason) values ('r4', '$U1', 'spam')" 2>&1 || true)" "forum_reports_check"
 q "insert into public.forum_reports (id, post_id, reporter_id, reason) values ('r5', 's1', '$U1', 'other')" >/dev/null
 
+# 4b. forum_write: the day's limit, counted and written in one step.
+W="public.forum_write"
+expect "a write under the limit is made" "$(q "select $W('post', 'w1', '$U2', 'buddhist', 't1', null, 'Twenty characters at the least.', 3)")" "ok"
+expect "it is pending until screened" "$(q "select screen_result from public.forum_posts where id = 'w1'")" "pending"
+expect "a question counts toward the same limit" "$(q "select $W('thread', 'w2', '$U2', 'buddhist', null, 'A question long enough to ask', '', 3)")" "ok"
+# p1 (U2's, above) is the third of U2's writes today.
+expect "the write past the limit is refused" "$(q "select $W('post', 'w3', '$U2', 'buddhist', 't1', null, 'Twenty characters at the least.', 3)")" "limit"
+expect "and wrote nothing" "$(q "select count(*) from public.forum_posts where id = 'w3'")" "0"
+expect "another author is not held by the first's day" "$(q "select $W('post', 'w4', '$U3', 'stoicism', 't1', null, 'Twenty characters at the least.', 3)")" "ok"
+expect_has "a write breaking a row rule still fails" \
+  "$(q "select $W('post', 'w5', '$U3', 'stoicism', 't1', null, 'Too short.', 3)" 2>&1 || true)" "forum_posts_body_check"
+for role in anon authenticated; do
+  expect "$role cannot call forum_write" \
+    "$(as_role $role "select $W('post', 'x$role', '$U3', 'stoicism', 't1', null, 'Twenty characters at the least.', 99)" 2>&1 | grep -c 'permission denied' || true)" "1"
+done
+# A burst: twenty calls at once for one author whose limit is five. Each
+# runs in its own session, as concurrent requests would.
+U4=00000000-0000-0000-0000-000000000004
+q "insert into auth.users (id) values ('$U4')" >/dev/null
+for i in $(seq 1 20); do
+  psql -X -At -d "$DB" -c "select $W('post', 'burst$i', '$U4', 'ubuntu', 't1', null, 'Twenty characters at the least.', 5)" >/dev/null 2>&1 &
+done
+wait
+expect "a burst of twenty calls writes five" "$(q "select count(*) from public.forum_posts where author_id = '$U4'")" "5"
+q "delete from public.forum_posts where id like 'w%' or author_id = '$U4'" >/dev/null
+q "delete from public.forum_threads where id = 'w2'" >/dev/null
+
 # 5. Account deletion.
 q "delete from auth.users where id = '$U3'" >/dev/null
 expect "a deleted reporter's report goes" "$(q "select count(*) from public.forum_reports where id = 'r1'")" "0"
@@ -136,9 +166,15 @@ q "insert into public.forum_threads (id, author_id, title) values ('t5', '$U2', 
 expect_has "and while a reader's thread is there" \
   "$(try_apply "$REPO/supabase/rollback/0032_forum.down.sql")" "the forum holds what readers wrote"
 q "delete from public.forum_threads where author_id is not null" >/dev/null
+expect_has "and while a reader's question is there whose author has left" \
+  "$(try_apply "$REPO/supabase/rollback/0032_forum.down.sql")" "the forum holds what readers wrote"
+q "delete from public.forum_threads where school is not null" >/dev/null
+q "insert into public.forum_threads (id, title, screen_result) values ('t1', 'What should matter most in a human life?', 'ok')" >/dev/null
+q "insert into public.forum_posts (id, thread_id, school, body, screen_result, is_sample) values ('s9', 't1', 'ubuntu', 'A person is a person through other people, so the answer starts there.', 'ok', true)" >/dev/null
 apply "$REPO/supabase/rollback/0032_forum.down.sql"
 expect "with only the site's questions and samples left, it drops the tables" \
   "$(q "select count(*) from pg_class where relname in ('forum_threads', 'forum_posts', 'forum_reports')")" "0"
+expect "forum_write went with them" "$(q "select count(*) from pg_proc where proname = 'forum_write'")" "0"
 expect "and 0023's marker function is still there" "$(q "select count(*) from pg_proc where proname = 'guard_sample_marker'")" "1"
 
 # 8. Applied again after the rollback.

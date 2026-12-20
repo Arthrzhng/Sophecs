@@ -48,7 +48,11 @@ export function ReportButton({ kind, id }: { kind: "thread" | "post"; id: string
           </button>
         ))}
       </div>
-      {state.kind === "error" && <p className="text-sm text-[color:var(--color-error)]">{state.message}</p>}
+      {state.kind === "error" && (
+        <p role="alert" className="text-sm text-[color:var(--color-error)]">
+          {state.message}
+        </p>
+      )}
     </details>
   );
 }

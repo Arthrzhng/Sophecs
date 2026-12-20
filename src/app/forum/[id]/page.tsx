@@ -8,7 +8,8 @@ import { forumAvailable, getThread, rescreenOwnPending } from "@/lib/forum-data"
 import { createAdminClient } from "@/lib/supabase/admin";
 import { forumViewer } from "@/lib/forum-viewer";
 import { answerCount } from "@/lib/forum";
-import { SAMPLE_PAGE_REFERRER } from "@/lib/sample";
+import { FORUM_SAMPLE_LINE, SAMPLE_PAGE_REFERRER } from "@/lib/sample";
+import { SAMPLES_HREF } from "@/lib/nav-routes";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
   const thread = await getThread(admin, id, viewer?.id ?? null);
   if (!thread) notFound();
   const shown = thread.posts.filter((p) => p.state === "ok").length;
+  const hasSamples = thread.posts.some((p) => p.isSample);
 
   return (
     <Page width="read" rhythm="path">
@@ -46,10 +48,9 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
         <Byline
           school={thread.school}
           isOwn={thread.isOwn}
-          isSample={false}
           createdAt={thread.createdAt}
           state={thread.state}
-          fallback="Asked by Sophecs"
+          fallback={thread.bySite ? "Asked by Sophecs" : "Asked by a reader"}
         />
       </div>
       {thread.body && <p className="mt-4 whitespace-pre-line font-serif text-md leading-relaxed text-ink">{thread.body}</p>}
@@ -59,10 +60,19 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
         <h2 id="answers" className="text-lg font-extrabold tracking-tight text-ink">
           {answerCount(shown)}
         </h2>
+        {hasSamples && (
+          <p className="mt-2 text-sm text-ink-mid">
+            {FORUM_SAMPLE_LINE.before}
+            <Link href={SAMPLES_HREF} className="font-semibold text-ink underline">
+              {FORUM_SAMPLE_LINE.link}
+            </Link>
+            {FORUM_SAMPLE_LINE.after}
+          </p>
+        )}
         <ol className="mt-4 divide-y-2 divide-rule border-y-2 border-rule">
           {thread.posts.map((p) => (
             <li key={p.id} id={`post-${p.id}`} className="py-5">
-              <Byline school={p.school} isOwn={p.isOwn} isSample={p.isSample} createdAt={p.createdAt} state={p.state} fallback="A reader" />
+              <Byline school={p.school} isOwn={p.isOwn} createdAt={p.createdAt} state={p.state} fallback="A reader" />
               <p className="mt-2 whitespace-pre-line font-serif text-base leading-relaxed text-ink">{p.body}</p>
               {viewer && !p.isOwn && p.state === "ok" && <ReportButton kind="post" id={p.id} />}
             </li>

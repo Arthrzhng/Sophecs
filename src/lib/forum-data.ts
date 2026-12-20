@@ -27,9 +27,10 @@ import {
 // actions only say who is asking.
 //
 // Order of checks on a write, as the counterpart turn route has them:
-// session (the caller), a school to post under, the limits, the daily
-// write count, insert as pending, then the kill switch, the budget, the
-// screen's daily cap, and the screen. The row is written before the model
+// session (the caller), a school to post under, the length limits, then
+// the day's write count and the insert as pending in one step
+// (forum_write, migration 0032, so a burst cannot pass the count), then
+// the kill switches, the budget, the screen's daily cap, and the screen. The row is written before the model
 // call, so a screen that fails costs nobody what they wrote.
 
 /** FORUM=1 builds the forum (next.config.ts). Off everywhere else. */
@@ -46,6 +47,8 @@ export interface ThreadSummary {
   id: string;
   title: string;
   school: SchoolId | null;
+  /** The site asked it: no author and no school. A reader's never is. */
+  bySite: boolean;
   answers: number;
   lastPostAt: string;
 }
@@ -62,17 +65,24 @@ export interface ForumItem {
 
 export interface ThreadView extends ForumItem {
   title: string;
+  bySite: boolean;
   posts: ForumItem[];
 }
 
 // A school this build does not show (a draft, on a build without
 // SIX_SCHOOLS) is never named on a page: a post under one is left out for
-// everyone but its author, and a thread's asker is shown as nobody.
+// everyone but its author, and a reader's question asked under one shows
+// no school, as "A reader" rather than as the site's (`bySite`).
 function shownSchool(school: string | null): SchoolId | null {
   return school && isShown(school as SchoolId) ? (school as SchoolId) : null;
 }
 
 const LIST_LIMIT = 50;
+// Answers read for one page, and for the list's counts. Supabase's REST API
+// returns at most 1000 rows a request whatever is asked, so these say the
+// ceiling out loud; past it the oldest are shown and the count stops
+// there. The first question has 100.
+const POSTS_LIMIT = 1000;
 
 export async function listThreads(admin: SupabaseClient): Promise<ThreadSummary[]> {
   const { data: threads, error } = await admin
@@ -92,7 +102,8 @@ export async function listThreads(admin: SupabaseClient): Promise<ThreadSummary[
       .from("forum_posts")
       .select("thread_id, school")
       .in("thread_id", ids)
-      .eq("screen_result", "ok");
+      .eq("screen_result", "ok")
+      .limit(POSTS_LIMIT);
     if (postsError) console.error("[forum] answer counts could not be read:", postsError.message);
     for (const p of posts ?? []) {
       // Counted as the thread page shows them: a post under a school this
@@ -105,6 +116,7 @@ export async function listThreads(admin: SupabaseClient): Promise<ThreadSummary[
     id: t.id as string,
     title: t.title as string,
     school: shownSchool(t.school as string | null),
+    bySite: t.school === null,
     answers: counts.get(t.id as string) ?? 0,
     lastPostAt: t.last_post_at as string,
   }));
@@ -127,7 +139,8 @@ export async function getThread(
     .select("id, author_id, school, body, screen_result, is_sample, created_at")
     .eq("thread_id", id)
     .order("created_at", { ascending: true })
-    .order("id", { ascending: true });
+    .order("id", { ascending: true })
+    .limit(POSTS_LIMIT);
   if (error) console.error("[forum] posts could not be read:", error.message);
 
   const posts: ForumItem[] = [];
@@ -152,6 +165,7 @@ export async function getThread(
     title: thread.title as string,
     body: thread.body as string,
     school: shownSchool(thread.school as string | null),
+    bySite: thread.school === null,
     isSample: false,
     isOwn: viewerId !== null && thread.author_id === viewerId,
     state: thread.screen_result as ScreenState,
@@ -170,28 +184,35 @@ async function authorSchool(admin: SupabaseClient, userId: string): Promise<Scho
   return shownSchool((data?.school as string | null) ?? null);
 }
 
-async function writesToday(admin: SupabaseClient, userId: string): Promise<number | null> {
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const [threads, posts] = await Promise.all([
-    admin.from("forum_threads").select("id", { count: "exact", head: true }).eq("author_id", userId).gte("created_at", since),
-    admin.from("forum_posts").select("id", { count: "exact", head: true }).eq("author_id", userId).gte("created_at", since),
-  ]);
-  if (threads.error || posts.error) return null;
-  return (threads.count ?? 0) + (posts.count ?? 0);
-}
-
 const NO_SCHOOL = "Posts are shown under your school. Take the quiz to get one, then come back.";
 const OVER_DAY = `You've written ${WRITES_PER_DAY} posts today. You can write again tomorrow.`;
 const COULD_NOT_SAVE = "Couldn't save that. Your words are still here; try again.";
 
-async function precheck(admin: SupabaseClient, userId: string): Promise<{ school: SchoolId } | { message: string }> {
-  const school = await authorSchool(admin, userId);
-  if (!school) return { message: NO_SCHOOL };
-  const count = await writesToday(admin, userId);
-  // Fails closed: a count that could not be read does not let a write past.
-  if (count === null) return { message: COULD_NOT_SAVE };
-  if (count >= WRITES_PER_DAY) return { message: OVER_DAY };
-  return { school };
+/**
+ * Writes a question or an answer as pending, if its author is under the
+ * day's limit: counted and inserted in one step by forum_write (migration
+ * 0032), under a lock per author. Null when written, or what to tell them.
+ * Fails closed: an error is not a write.
+ */
+async function writeUnderLimit(
+  admin: SupabaseClient,
+  row: { kind: "thread" | "post"; id: string; userId: string; school: SchoolId; threadId: string | null; title: string | null; body: string }
+): Promise<string | null> {
+  const { data, error } = await admin.rpc("forum_write", {
+    p_kind: row.kind,
+    p_id: row.id,
+    p_author: row.userId,
+    p_school: row.school,
+    p_thread_id: row.threadId,
+    p_title: row.title,
+    p_body: row.body,
+    p_limit: WRITES_PER_DAY,
+  });
+  if (error || (data !== "ok" && data !== "limit")) {
+    console.error("[forum] write failed:", error?.message ?? `got ${String(data)}`);
+    return COULD_NOT_SAVE;
+  }
+  return data === "limit" ? OVER_DAY : null;
 }
 
 /**
@@ -207,9 +228,12 @@ async function screenRow(
   userId: string,
   quotedClaim: string,
   body: string,
-  threadId: string
+  threadId: string,
+  request?: { timeout: number; maxRetries: number }
 ): Promise<ScreenState> {
-  if (process.env.KILL_SWITCH_SCREEN === "true") return "pending";
+  // Either switch stops it: KILL_SWITCH_SCREEN, the screen's own, and
+  // KILL_SWITCH_JUDGE, which stops all AI (Arthur, 2026-11-09, item 23).
+  if (process.env.KILL_SWITCH_SCREEN === "true" || process.env.KILL_SWITCH_JUDGE === "true") return "pending";
   if (await isBudgetExceeded()) return "pending";
 
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
@@ -223,7 +247,9 @@ async function screenRow(
 
   let screen;
   try {
-    screen = await screenAndLog({ quotedClaim, body, userId });
+    screen = request
+      ? await screenAndLog({ quotedClaim, body, userId }, request)
+      : await screenAndLog({ quotedClaim, body, userId });
   } catch (err) {
     console.error("[forum] screen failed:", err instanceof ScreenError ? err.message : String(err));
     return "pending";
@@ -256,22 +282,12 @@ export async function createThread(
   const bodyProblem = checkThreadBody(body);
   if (bodyProblem) return { ok: false, message: postProblemCopy(bodyProblem) };
 
-  const pre = await precheck(admin, userId);
-  if ("message" in pre) return { ok: false, message: pre.message };
+  const school = await authorSchool(admin, userId);
+  if (!school) return { ok: false, message: NO_SCHOOL };
 
   const id = newId();
-  const { error } = await admin.from("forum_threads").insert({
-    id,
-    author_id: userId,
-    school: pre.school,
-    title,
-    body,
-    screen_result: "pending",
-  });
-  if (error) {
-    console.error("[forum] thread insert failed:", error.message);
-    return { ok: false, message: COULD_NOT_SAVE };
-  }
+  const refused = await writeUnderLimit(admin, { kind: "thread", id, userId, school, threadId: null, title, body });
+  if (refused) return { ok: false, message: refused };
   // A new question is screened against itself: there is nothing it answers.
   const state = await screenRow(admin, "forum_threads", id, userId, title, body ? `${title}\n\n${body}` : title, id);
   return { ok: true, id, state };
@@ -295,27 +311,25 @@ export async function createPost(
   // held question is not a place to talk yet.
   if (!thread || thread.screen_result !== "ok") return { ok: false, message: "That thread isn't open." };
 
-  const pre = await precheck(admin, userId);
-  if ("message" in pre) return { ok: false, message: pre.message };
+  const school = await authorSchool(admin, userId);
+  if (!school) return { ok: false, message: NO_SCHOOL };
 
   const id = newId();
-  const { error } = await admin.from("forum_posts").insert({
-    id,
-    thread_id: thread.id,
-    author_id: userId,
-    school: pre.school,
-    body,
-    screen_result: "pending",
-  });
-  if (error) {
-    console.error("[forum] post insert failed:", error.message);
-    return { ok: false, message: COULD_NOT_SAVE };
-  }
+  const refused = await writeUnderLimit(admin, { kind: "post", id, userId, school, threadId: thread.id as string, title: null, body });
+  if (refused) return { ok: false, message: refused };
   const state = await screenRow(admin, "forum_posts", id, userId, thread.title as string, body, thread.id as string);
   return { ok: true, id, state };
 }
 
 const RESCREEN_PER_VISIT = 2;
+// Only a post at least this old: one written moments ago may still be
+// being screened by the request that wrote it, in this tab or another,
+// and screening it twice would be paid for twice (rescreen.ts waits for
+// the same reason).
+export const RESCREEN_MIN_AGE_MS = 2 * 60 * 1000;
+// It runs while the page is drawn, so each call is short and not retried,
+// as the daily re-screening job's calls are (src/lib/rescreen.ts).
+const RESCREEN_REQUEST = { timeout: 10_000, maxRetries: 0 };
 
 /**
  * The reader's own posts in this thread that are still pending, screened
@@ -328,14 +342,19 @@ export async function rescreenOwnPending(
   threadId: string,
   userId: string
 ): Promise<number> {
-  const { data: thread } = await admin.from("forum_threads").select("id, title, body, author_id, screen_result").eq("id", threadId).maybeSingle();
+  const { data: thread } = await admin
+    .from("forum_threads")
+    .select("id, title, body, author_id, screen_result, created_at")
+    .eq("id", threadId)
+    .maybeSingle();
   if (!thread) return 0;
   // A thread still pending has no posts (createPost refuses them), so its
   // own screen is the only one to try.
   if (thread.screen_result === "pending") {
     if (thread.author_id !== userId) return 0;
+    if (Date.now() - new Date(thread.created_at as string).getTime() < RESCREEN_MIN_AGE_MS) return 0;
     const body = thread.body ? `${thread.title}\n\n${thread.body}` : (thread.title as string);
-    const state = await screenRow(admin, "forum_threads", threadId, userId, thread.title as string, body, threadId);
+    const state = await screenRow(admin, "forum_threads", threadId, userId, thread.title as string, body, threadId, RESCREEN_REQUEST);
     return state === "pending" ? 0 : 1;
   }
   if (thread.screen_result !== "ok") return 0;
@@ -346,10 +365,12 @@ export async function rescreenOwnPending(
     .eq("thread_id", threadId)
     .eq("author_id", userId)
     .eq("screen_result", "pending")
+    .lt("created_at", new Date(Date.now() - RESCREEN_MIN_AGE_MS).toISOString())
     .order("created_at", { ascending: true })
     .limit(RESCREEN_PER_VISIT);
   for (const p of pending ?? []) {
-    if ((await screenRow(admin, "forum_posts", p.id as string, userId, thread.title as string, p.body as string, threadId)) !== "pending") changed++;
+    const state = await screenRow(admin, "forum_posts", p.id as string, userId, thread.title as string, p.body as string, threadId, RESCREEN_REQUEST);
+    if (state !== "pending") changed++;
   }
   return changed;
 }
@@ -366,9 +387,21 @@ export async function report(
   input: { kind: "thread" | "post"; id: string; reason: ReportReason }
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const table = input.kind === "thread" ? "forum_threads" : "forum_posts";
-  const { data: row } = await admin.from(table).select("id, author_id, screen_result").eq("id", input.id).maybeSingle();
-  if (!row || row.screen_result !== "ok") return { ok: false, message: "That isn't there any more." };
+  const gone = { ok: false as const, message: "That isn't there any more." };
+  const { data: row } = await admin
+    .from(table)
+    .select(input.kind === "thread" ? "id, author_id, school, screen_result" : "id, author_id, school, screen_result, thread_id")
+    .eq("id", input.id)
+    .maybeSingle<{ id: string; author_id: string | null; school: string | null; screen_result: string; thread_id?: string }>();
+  // Only what the page offers to report: a shown question or answer, under
+  // a school this build shows. The site's own question (no school) is not
+  // a reader's to take down.
+  if (!row || row.screen_result !== "ok" || !shownSchool(row.school)) return gone;
   if (row.author_id === userId) return { ok: false, message: "You can't report your own post." };
+  if (input.kind === "post") {
+    const { data: thread } = await admin.from("forum_threads").select("screen_result").eq("id", row.thread_id ?? "").maybeSingle();
+    if (!thread || thread.screen_result !== "ok") return gone;
+  }
 
   const column = input.kind === "thread" ? "thread_id" : "post_id";
   const { error } = await admin.from("forum_reports").insert({

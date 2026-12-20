@@ -46,7 +46,7 @@ export default async function ForumPage() {
                     {t.school && (
                       <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: schoolColourVar(t.school) }} />
                     )}
-                    <span>{t.school ? `Asked from ${schoolName(t.school)}` : "Asked by Sophecs"}</span>
+                    <span>{t.school ? `Asked from ${schoolName(t.school)}` : t.bySite ? "Asked by Sophecs" : "Asked by a reader"}</span>
                     <span>· {answerCount(t.answers)}</span>
                     <span className="font-mono text-xs text-ink-soft">{forumDate(t.lastPostAt)}</span>
                   </span>

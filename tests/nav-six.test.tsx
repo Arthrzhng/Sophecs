@@ -226,6 +226,7 @@ describe("a build without SIX_SCHOOLS", () => {
     };
     walk(path.join(process.cwd(), "src"));
     expect(found).toEqual({
+      "src/app/forum/[id]/page.tsx": ["SAMPLES_HREF", "uses 1"],
       "src/app/styleguide/page.tsx": ["RUBRIC_HREF", "uses 1"],
       "src/components/counterpart/ExchangeView.tsx": ["COUNTERPART_RULES_HREF", "uses 1"],
       "src/components/daily-path/AxisPanel.tsx": ["RUBRIC_HREF", "uses 1"],

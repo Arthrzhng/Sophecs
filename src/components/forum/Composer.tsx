@@ -140,7 +140,11 @@ export function Composer({
           {chars} / {max}
           {mode === "answer" && chars < POST_MIN && ` · ${POST_MIN} minimum`}
         </span>
-        {status.kind === "error" && <span className="text-sm text-[color:var(--color-error)]">{status.message}</span>}
+        {status.kind === "error" && (
+          <span role="alert" className="text-sm text-[color:var(--color-error)]">
+            {status.message}
+          </span>
+        )}
         {status.kind === "done" && status.note && <span className="text-sm text-ink-mid">{status.note}</span>}
       </div>
       <div className="mt-5">

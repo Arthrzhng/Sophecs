@@ -15,10 +15,13 @@ export const POST_MIN = 20;
 export const POST_MAX = 1200;
 
 /**
- * How many threads and posts, together, one reader may write in 24 hours.
- * Matches the screen's own daily cap (SCREEN_DAILY_CAP, src/lib/screen.ts),
- * which the forum shares with counterpart replies: past it a post would
- * only wait, unscreened, so the composer says so instead. A rate limit,
+ * How many questions and answers, together, one reader may write in 24
+ * hours, counted and written in one step by forum_write (migration 0032).
+ * Set to the screen's daily cap (SCREEN_DAILY_CAP, src/lib/screen.ts) so
+ * the forum alone cannot write more than the screen will check in a day.
+ * That cap is shared with counterpart replies, so a reader who has also
+ * replied there today can still have posts that wait, unscreened, until
+ * they open the thread on a later day (rescreenOwnPending). A rate limit,
  * so Arthur's to change (d).
  */
 export const WRITES_PER_DAY = 8;

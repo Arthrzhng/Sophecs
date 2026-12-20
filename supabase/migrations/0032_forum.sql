@@ -32,8 +32,9 @@
 -- learn it was held.
 --
 -- Sample posts: `is_sample` marks a post the forum seed wrote
--- (scripts/seed-forum.ts), run by AI and tagged "AI" wherever it is shown,
--- as every other sample is (src/lib/sample.ts). A sample post has no
+-- (scripts/seed-forum.ts), run by AI. A thread holding any says so once,
+-- and no post is tagged on its own (Arthur, 2026-12-20; FORUM_SAMPLE_LINE
+-- in src/lib/sample.ts). A sample post has no
 -- author account: it points at no sample profile, so the forum seed and
 -- the activity seed (scripts/seed-production.ts) never depend on each
 -- other, and the forum's teardown deletes is_sample posts and nothing
@@ -42,10 +43,19 @@
 -- answer, they never ask. A report on a sample post goes with the post
 -- (on delete cascade), so a report never stops a teardown.
 --
--- Locks: three CREATE TABLEs. Each foreign key to auth.users takes SHARE
--- ROW EXCLUSIVE on auth.users while the file runs, which blocks a new
--- sign-up or an account deletion for that time (milliseconds on a local
--- copy) and blocks no read. The others point only at tables this file
+-- The daily limit is counted and written in one step: forum_write
+-- (below) takes a lock per author, counts their questions and answers of
+-- the last 24 hours, and inserts only under the limit. Counted in the app
+-- and then written, a burst of requests sent at once would each read a
+-- count under the limit and all be written, and all be screened (review
+-- of #128, finding 1; the same defect 0031's reserve_chat_call closed for
+-- the chat).
+--
+-- Locks: three CREATE TABLEs and one function. Each foreign key to
+-- auth.users takes SHARE ROW EXCLUSIVE on auth.users while the file runs,
+-- which blocks every write to auth.users for that time (a sign-up, an
+-- account deletion, the timestamp a sign-in records) and blocks no read;
+-- milliseconds on a local copy. The others point only at tables this file
 -- creates. lock_timeout gives up after 5 s and changes nothing.
 --
 -- No transaction of its own: the Supabase runner wraps the file, the SQL
@@ -112,6 +122,54 @@ create unique index forum_reports_post_once on public.forum_reports (post_id, re
 create unique index forum_reports_thread_once on public.forum_reports (thread_id, reporter_id) where thread_id is not null;
 create index forum_reports_unresolved_idx on public.forum_reports (created_at) where resolved_at is null;
 
+-- A question or an answer, written only if its author is under the day's
+-- limit: 'ok' when written, 'limit' when not, nothing else. The advisory
+-- lock is per author and held to the end of the calling transaction, so a
+-- second call for the same author waits for the first to commit and then
+-- counts its row. src/lib/forum-data.ts is the only caller; the limit is
+-- WRITES_PER_DAY in src/lib/forum.ts, passed in so the two cannot drift
+-- apart silently (tests/forum.test.ts holds the call to it).
+create function public.forum_write(
+  p_kind text,
+  p_id text,
+  p_author uuid,
+  p_school text,
+  p_thread_id text,
+  p_title text,
+  p_body text,
+  p_limit integer
+) returns text
+language plpgsql
+set search_path = ''
+as $$
+declare
+  n integer;
+begin
+  if p_kind not in ('thread', 'post') then
+    raise exception 'forum_write: kind is thread or post';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('forum_write:' || p_author::text, 0));
+  select (select count(*) from public.forum_threads
+           where author_id = p_author and created_at > now() - interval '24 hours')
+       + (select count(*) from public.forum_posts
+           where author_id = p_author and created_at > now() - interval '24 hours')
+    into n;
+  if n >= p_limit then
+    return 'limit';
+  end if;
+  if p_kind = 'thread' then
+    insert into public.forum_threads (id, author_id, school, title, body)
+      values (p_id, p_author, p_school, p_title, p_body);
+  else
+    insert into public.forum_posts (id, thread_id, author_id, school, body)
+      values (p_id, p_thread_id, p_author, p_school, p_body);
+  end if;
+  return 'ok';
+end;
+$$;
+revoke all on function public.forum_write(text, text, uuid, text, text, text, text, integer) from public, anon, authenticated;
+grant execute on function public.forum_write(text, text, uuid, text, text, text, text, integer) to service_role;
+
 -- Nobody but the server role sets the marker (0023's function, unchanged).
 create trigger forum_posts_guard_sample before insert or update on public.forum_posts
   for each row execute function public.guard_sample_marker();
@@ -136,5 +194,9 @@ begin
       end if;
     end loop;
   end loop;
+  if has_function_privilege('anon', 'public.forum_write(text, text, uuid, text, text, text, text, integer)', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.forum_write(text, text, uuid, text, text, text, text, integer)', 'EXECUTE') then
+    raise exception '0032: a client role can still execute forum_write';
+  end if;
 end
 $$;
