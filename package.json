@@ -15,6 +15,7 @@
     "seed:topics:dryrun": "tsx --require ./scripts/preload-server-only-shim.cjs --env-file=.env.local scripts/seed-topics-dryrun.ts",
     "review:verdicts": "tsx --env-file=.env.local scripts/review-verdicts.ts",
     "review:turns": "tsx --env-file=.env.local scripts/review-turns.ts",
+    "seed:forum": "tsx --require ./scripts/preload-server-only-shim.cjs scripts/seed-forum.ts",
     "screen:check": "tsx --require ./scripts/preload-server-only-shim.cjs --env-file=.env.local tests/screen/run-screen.ts",
     "restore:topics": "tsx --require ./scripts/preload-server-only-shim.cjs --env-file=.env.local scripts/restore-topics.ts",
     "seed:banks": "tsx --require ./scripts/preload-server-only-shim.cjs scripts/seed/build-banks.ts",

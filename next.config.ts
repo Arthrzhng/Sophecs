@@ -37,6 +37,13 @@ const SAMPLE_REPLIES = process.env.SAMPLE_REPLIES === "1" ? "1" : "0";
 // chat needs migration 0031 before it can answer anyone.
 const PHILOSOPHY_CHAT = process.env.PHILOSOPHY_CHAT === "1" ? "1" : "0";
 
+// FORUM=1: the forum at /forum and its link in the header (Arthur,
+// 2026-12-20; src/lib/forum.ts). Handed over as the three above are,
+// because the header is a client component. Off unless set: it needs
+// migration 0032 before it can show anything, and each post is screened
+// by a paid call.
+const FORUM = process.env.FORUM === "1" ? "1" : "0";
+
 // Until the launch a production build with the flag was refused here, so
 // a flag ticked for Production by mistake could not publish the three.
 // Arthur's decision (c) was taken on 2026-11-08 ("Launch: approved"), and
@@ -161,7 +168,7 @@ export function flagOffRewrites(sixSchools: string) {
 }
 
 const nextConfig: NextConfig = {
-  env: { SIX_SCHOOLS, SAMPLE_REPLIES, PHILOSOPHY_CHAT },
+  env: { SIX_SCHOOLS, SAMPLE_REPLIES, PHILOSOPHY_CHAT, FORUM },
   async redirects() {
     return [...canonicalRedirects(process.env), ...sixSchoolsRedirects(SIX_SCHOOLS)];
   },

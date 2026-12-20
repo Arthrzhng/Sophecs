@@ -7024,3 +7024,55 @@ to strike.
 The file keeps its name and `prompt_version` stays `chat.v1`. Rows in
 `ai_calls` made before #126 merged (2026-12-01, about 18:40 UTC), three
 when this was written, were answered under the earlier text.
+
+### The forum (2026-12-20)
+
+Arthur asked whether there was a forum thread asking "What should matter
+most in a human life?", and if not to make one with around a hundred
+responses. There was no forum on `main` (checked by searching the routes,
+components and migrations), so he was offered a debate motion or a forum,
+and answered: "Build a forum feature".
+
+- **Where it lives.** `/forum` lists questions; `/forum/[id]` is a
+  question and its answers. `src/lib/forum.ts` holds the rules,
+  `src/lib/forum-data.ts` every read and write, `src/app/forum/actions.ts`
+  the three server actions.
+- **Off unless `FORUM=1`.** A build flag handed over as `PHILOSOPHY_CHAT`
+  is (`next.config.ts`), because the header's link is in a client
+  component. Without it `/forum` is a 404 and the header is unchanged.
+- **The tables.** Migration 0032: `forum_threads`, `forum_posts`,
+  `forum_reports`. Row level security on, no policy, and every privilege
+  revoked from `anon` and `authenticated`, so the public key reaches none
+  of it; the server reads and writes with the admin client after checking
+  who is asking. Applying it to production is Arthur's (a). Until it is
+  applied the forum must stay off: with the flag on and no tables, the
+  pages would show an empty forum and every post would fail to save.
+- **No names.** An answer is shown under the school it was written from,
+  copied from the author's profile when they post. A reader with no school
+  yet is sent to the quiz. A school this build does not show is never
+  named: a post under one is left out for everyone but its author.
+- **Screening.** Every question and answer is written `pending`, then
+  screened by the counterpart replies' screen (`src/lib/screen.ts`,
+  `content/prompts/screen.v1.md`, unchanged), and shown to others only once
+  it passes. It shares that screen's kill switch, the monthly budget and its
+  daily cap of 8 per reader. A post the screen could not reach stays
+  pending, shown to its author, and is screened again when they next open
+  the thread (`rescreenOwnPending`), at most two a visit.
+- **Limits.** 8 questions and answers together per reader per 24 hours
+  (`WRITES_PER_DAY`), so a post is never written past the screen's cap
+  only to wait. Three readers' reports take a post down until someone
+  looks (`REPORTS_TO_HIDE`); a reader cannot report their own.
+- **The first question.** `scripts/seed/forum/what-matters-most.json`: the
+  question, asked by the site, and 100 answers, 17 each from Stoicism,
+  Utilitarianism, Virtue Ethics and Confucianism and 16 each from Ubuntu
+  and Buddhist Ethics. Every answer is a sample post (`is_sample`, no
+  author account), shown with the "AI" tag; none claims an age, a family
+  or a past ("Never present a sample as a person", 2026-11-08), which
+  `tests/forum.test.ts` holds. They were written for this branch, by no
+  paid call. `npm run seed:forum` checks the file, and writes it only with
+  `--expected-project-ref` naming the target and `--execute`; `--teardown`
+  deletes the sample answers and leaves the question.
+
+What waits on Arthur: applying 0032 to production (a); the hundred answers'
+text (e); running the seed against production (a); turning `FORUM` on in
+Vercel, which publishes the forum (c) and starts screening calls (d).

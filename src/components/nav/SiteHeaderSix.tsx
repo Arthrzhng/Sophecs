@@ -21,10 +21,15 @@ import { clearChatStorage } from "@/lib/chat-rules";
 // accessible and screen-reader correct with no code, no focus trap. They
 // close when the page changes.
 
+// The forum's link, on a FORUM build only (next.config.ts), after
+// Schools in both sets. Without the flag both lists are as they were.
+const FORUM_LINK = process.env.FORUM === "1" ? [{ href: "/forum", label: "Forum" } as const] : [];
+
 const SIGNED_OUT = [
   { href: "/lessons", label: "Lessons" },
   { href: "/debate", label: "Motions" },
   { href: "/schools", label: "Schools" },
+  ...FORUM_LINK,
   { href: "/how-it-works", label: "How it works" },
 ] as const;
 
@@ -33,6 +38,7 @@ const SIGNED_IN = [
   { href: "/debate", label: "Motions" },
   { href: "/lessons", label: "Lessons" },
   { href: "/schools", label: "Schools" },
+  ...FORUM_LINK,
 ] as const;
 
 // Arthur, 2026-11-06: returning readers need it; a quiet text link.
