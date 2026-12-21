@@ -7089,6 +7089,15 @@ and answered: "Build a forum feature".
   paid call. `npm run seed:forum` checks the file, and writes it only with
   `--expected-project-ref` naming the target and `--execute`; `--teardown`
   deletes the sample answers and leaves the question.
+- **Other questions (2026-12-21).** Arthur: "also add in other threads with
+  like less responses, ranging from 1 to 70 or smth". Eight more files in
+  `scripts/seed/forum/`, one question each, with 70, 42, 25, 14, 8, 4, 2
+  and 1 answers: on AI deciding life or death, kind lies, people born in a
+  hundred years, machine friends, broken promises, why a good deed was
+  done, forgiving the unrepentant, and boredom. The smaller threads do not
+  have every school answering, as a real thread would not. The seed reads
+  every file in the folder (`--thread <id>` for one), and the tests hold
+  each to the same rules as the first, persona check included.
 
 What waits on Arthur: applying 0032 to production (a); the hundred answers'
 text (e); running the seed against production (a); whether the forum may

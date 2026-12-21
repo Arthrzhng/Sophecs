@@ -382,8 +382,8 @@ describe("reports", () => {
 
 describe("the forum seed (scripts/seed-forum.ts)", () => {
   it("is a hundred-odd sample answers, every school answering, each one writable", async () => {
-    const { readSeed, seedProblems, seedPostId } = await import("../scripts/seed-forum");
-    const seed = readSeed();
+    const { readSeeds, seedProblems, seedPostId } = await import("../scripts/seed-forum");
+    const seed = readSeeds().find((s) => s.file === "what-matters-most.json")!.seed;
     expect(seed.thread.title).toBe("What should matter most in a human life?");
     expect(seed.posts.length).toBeGreaterThanOrEqual(90);
     expect(seed.posts.length).toBeLessThanOrEqual(110);
@@ -394,6 +394,21 @@ describe("the forum seed (scripts/seed-forum.ts)", () => {
     expect(seedPostId(seed.thread.id, 0)).toBe("whatmatters-001");
   });
 
+  // Arthur, 2026-12-21: other threads with fewer responses, "ranging from 1
+  // to 70 or smth".
+  it("has other threads, from one answer to seventy, every file writable and none sharing an id", async () => {
+    const { readSeeds, seedProblems, seedSetProblems } = await import("../scripts/seed-forum");
+    const seeds = readSeeds();
+    const others = seeds.filter((s) => s.file !== "what-matters-most.json").map((s) => s.seed.posts.length);
+    expect(Math.min(...others)).toBe(1);
+    expect(Math.max(...others)).toBe(70);
+    expect(others.length).toBeGreaterThanOrEqual(6);
+    for (const { file, seed } of seeds) expect([file, seedProblems(seed)]).toEqual([file, []]);
+    expect(seedSetProblems(seeds.map((s) => s.seed))).toEqual([]);
+    const a = seeds[0].seed;
+    expect(seedSetProblems([a, a])).toEqual([`thread id ${a.thread.id} is in two files`, "one post is in two threads"]);
+  });
+
   // Arthur, 2026-11-08: "Never present a sample as a person." A sample
   // answer argues; it does not claim an age, a family or a past.
   // The same check every sample reply is held to (speaksAsPerson,
@@ -401,11 +416,11 @@ describe("the forum seed (scripts/seed-forum.ts)", () => {
   // Review of #128 found eleven answers it flagged when this test checked
   // only I, me and my.
   it("never speaks as a person with a life of its own", async () => {
-    const { readSeed } = await import("../scripts/seed-forum");
+    const { readSeeds } = await import("../scripts/seed-forum");
     const { speaksAsPerson } = await import("@/lib/sample-reply-prompt");
-    const flagged = readSeed()
-      .posts.map((p, i) => (speaksAsPerson(p.body) ? i + 1 : null))
-      .filter((n) => n !== null);
+    const flagged = readSeeds().flatMap(({ file, seed }) =>
+      seed.posts.flatMap((p, i) => (speaksAsPerson(p.body) ? [`${file} ${i + 1}`] : [])),
+    );
     expect(flagged).toEqual([]);
   });
 

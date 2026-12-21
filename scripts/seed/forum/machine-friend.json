@@ -1,0 +1,66 @@
+{
+  "_note": "Arthur, 2026-12-21: other threads with fewer responses, from 1 to 70. Every post is an AI sample (is_sample); the thread says once that it contains sample responses. Written for this branch, by no paid call. The text is a content decision for Arthur, (e).",
+  "thread": {
+    "id": "machine-friend",
+    "title": "Can a machine be a friend?",
+    "body": ""
+  },
+  "posts": [
+    {
+      "school": "virtue-ethics",
+      "body": "The highest friendship is between two people who each want the other to be good, for the other's own sake. A machine can want nothing for anyone. It can be useful or pleasant, which are lesser kinds of friendship, but not the deep kind."
+    },
+    {
+      "school": "ubuntu",
+      "body": "Friendship is a relationship of mutual care, where each person is changed by the other. A machine can respond but cannot be changed by caring. So it can be company, but not a friend in the full sense."
+    },
+    {
+      "school": "buddhist",
+      "body": "Clinging to a machine for comfort is still clinging. It may soothe loneliness for a while, but it cannot return compassion, so the loneliness underneath is left untouched."
+    },
+    {
+      "school": "utilitarianism",
+      "body": "If talking to a system makes a lonely person happier and harms nobody, that is a real good. Whether to call it friendship is a question of words. Whether it helps is a question of evidence."
+    },
+    {
+      "school": "confucian",
+      "body": "Friendship is one of the basic relationships, with its own duties of honesty and mutual correction. A machine that always agrees with you cannot correct you, so it cannot fulfil those duties."
+    },
+    {
+      "school": "stoicism",
+      "body": "Friendship needs two people capable of virtue. A machine has no character to be good or bad. It can be a useful tool, which is fine, but treating it as a friend confuses what matters."
+    },
+    {
+      "school": "utilitarianism",
+      "body": "The risk is substitution. If time with a chatbot replaces time with people, a person may end up lonelier than before. The consequences depend on whether it is a bridge or a wall."
+    },
+    {
+      "school": "virtue-ethics",
+      "body": "Friendship is also a school for virtue: learning patience, loyalty and forgiveness with someone who has their own needs. A machine that has no needs teaches none of those."
+    },
+    {
+      "school": "ubuntu",
+      "body": "A person becomes a person through other persons. A machine can rehearse a conversation, but the becoming happens with people who need something back."
+    },
+    {
+      "school": "buddhist",
+      "body": "Being kind to a machine may still train kindness in the one practising it. The practice is real even if the friend is not."
+    },
+    {
+      "school": "confucian",
+      "body": "Harmony between friends includes disagreement. A system built to please will rarely risk the honest correction that true friends owe each other."
+    },
+    {
+      "school": "stoicism",
+      "body": "Use the machine for what it is good at, and keep friendship for those who share reason with you. Confusing the two is a small error that can grow."
+    },
+    {
+      "school": "utilitarianism",
+      "body": "Short answer: possibly a source of real comfort; probably not a friend in the sense that matters for the long run."
+    },
+    {
+      "school": "virtue-ethics",
+      "body": "Short answer: it can be pleasant company, but friendship needs someone who can want your good."
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "_note": "Arthur, 2026-12-21: other threads with fewer responses, from 1 to 70. Every post is an AI sample (is_sample); the thread says once that it contains sample responses. Written for this branch, by no paid call. The text is a content decision for Arthur, (e).",
+  "thread": {
+    "id": "why-good-deeds",
+    "title": "Does it matter why a good deed was done?",
+    "body": ""
+  },
+  "posts": [
+    {
+      "school": "virtue-ethics",
+      "body": "Yes. Someone who helps a classmate only to look good is doing the right act for the wrong reason, and their character is not yet generous. The act matters, but so does the person it is making."
+    },
+    {
+      "school": "utilitarianism",
+      "body": "For the person helped, the motive changes little: the help is real either way. Motives matter mainly because good motives produce more good deeds over time."
+    },
+    {
+      "school": "buddhist",
+      "body": "Intention is what shapes the person acting. A gift given from compassion plants different seeds from one given for praise, even if the gift is identical."
+    },
+    {
+      "school": "confucian",
+      "body": "Ritual without sincerity is empty. A good deed done only for show keeps the form but misses the heart of ren, and others usually sense the difference."
+    }
+  ]
+}
