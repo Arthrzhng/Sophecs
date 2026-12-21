@@ -59,7 +59,7 @@ export const FORUM_SAMPLE_LINE = { before: "This thread contains ", link: "sampl
 // forum: its sample answers have no account, so "sample accounts" alone
 // does not cover them (decided for Arthur, 2026-12-21, at his request).
 export const FORUM_SAMPLE_EXPLANATION =
-  "Sample responses in the forum are written by AI in the same way. Each answers as one school would, and none is a person's view.";
+  "Sample responses in the forum are written by AI too. Each answers as one school would, and none is a person's view.";
 
 // A thread with one sample answer says so in the singular (decided for
 // Arthur, 2026-12-21, at his request: "decide on these for me").

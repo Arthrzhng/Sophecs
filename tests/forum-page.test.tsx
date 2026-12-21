@@ -79,7 +79,8 @@ describe("the samples' explanation", () => {
       process.env.FORUM = "";
       expect(renderToStaticMarkup(SampleAccounts())).not.toContain(FORUM_SAMPLE_EXPLANATION);
     } finally {
-      process.env.FORUM = before;
+      if (before === undefined) delete process.env.FORUM;
+      else process.env.FORUM = before;
     }
   });
 });

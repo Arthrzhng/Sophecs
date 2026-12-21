@@ -7074,7 +7074,8 @@ and answered: "Build a forum feature".
   them: not their own, not the site's question, and nothing in a thread
   they cannot see. There is no review tool yet: nothing restores a post
   that reports took down or the screen held, so "held for review" is a
-  promise someone has to keep by hand in the database until there is one.
+  promise someone has to keep by hand in the database until there is one
+  (`docs/forum-moderation.md`, since 2026-12-21).
 - **The first question.** `scripts/seed/forum/what-matters-most.json`: the
   question, asked by the site, and 100 answers, 17 each from Stoicism,
   Utilitarianism, Virtue Ethics and Confucianism and 16 each from Ubuntu
@@ -7120,11 +7121,14 @@ and answered: "Build a forum feature".
   about the three things the entry left waiting, Claude decided:
   - *The answers' text (e).* The doctrinal points in #129: the Stoic
     answer that read Kantian (kind-lies 3) now gives the Stoic line itself,
-    that the wise never deceive but may say something false for another's
-    good, as a doctor might (Stobaeus, *Eclogae* 2.111). The other Stoic
+    that the wise never lie but may say something false without believing
+    it, for good reason, as a general might to an enemy (Stobaeus,
+    *Eclogae* 2.111, SVF 3.554). The other Stoic
     answers stay: none says that a falsehood is never allowed. The
     Confucian answer on a dying father (kind-lies 10) now starts from
-    Analects 13.18 and the family practice of withholding a diagnosis; 4
+    Analects 13.18, that fathers and sons cover for one another, and puts
+    the family practice of withholding a diagnosis beside it as the same
+    loyalty, not the same case; 4
     and 16 stay, as 4 already allows silence. The ubuntu answer (24) is
     put as an argument from the school, not its settled practice. The
     utilitarian consent test (25) is now a count of consequences. The
@@ -7133,16 +7137,22 @@ and answered: "Build a forum feature".
     "Short version:" lose the opener, which read as a template; answers
     that name their own school in the third person stay, since a sample
     is not a person. A thread with one sample answer now says "a sample
-    response" (`FORUM_SAMPLE_LINE_ONE`).
+    response" (`FORUM_SAMPLE_LINE_ONE`). The new text is in the seed
+    files only: the seed adds missing answers and never rewrites one, so
+    production keeps the old wording of these 24 answers until they are
+    updated there, which is a production write (a) and Arthur's.
   - *The samples' explanation (e).* Forum answers get their own
     paragraph under Arthur's two sentences, on a build with the forum:
-    "Sample responses in the forum are written by AI in the same way. Each
-    answers as one school would, and none is a person's view."
+    "Sample responses in the forum are written by AI too. Each answers as
+    one school would, and none is a person's view."
     (`FORUM_SAMPLE_EXPLANATION`, `src/lib/sample.ts`).
   - *A review tool.* Not yet. Readers are few, and the tool needs a
     server action, which is frozen. `docs/forum-moderation.md` has the
     query that lists what is held or reported and the statements that put
     a post back or keep it down; each is a production write, so each is
-    Arthur's (a). Claude's hourly check of the sample job also runs that
-    query and tells Arthur when it finds anything. Build the tool when the
+    Arthur's (a). Claude's hourly scheduled task, the sample job's
+    fallback check (`trig_01LP1pajnS28xuGixKfJFaHd`), runs that query too
+    and tells Arthur when it finds anything; it lives in a Claude session,
+    not in this repository, and stops when that session ends. Build the
+    tool when the
     runbook is used more than about once a week.

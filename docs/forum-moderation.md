@@ -22,7 +22,7 @@ union all
 select 'thread', t.id, t.id, t.screen_result, t.screen_reason, t.created_at, t.title || E'\n' || t.body,
        (select count(*) from public.forum_reports r where r.thread_id = t.id and r.resolved_at is null)
 from public.forum_threads t
-where t.author_id is not null
+where t.school is not null
   and (t.screen_result in ('flagged', 'removed')
        or exists (select 1 from public.forum_reports r where r.thread_id = t.id and r.resolved_at is null))
 order by created_at;
@@ -31,31 +31,37 @@ order by created_at;
 ## Put a post back
 
 Marks it shown and closes its open reports, so the same reports cannot
-take it down again (`REPORTS_TO_HIDE` counts only open ones). Replace
-`<id>` with the post's id, in both places.
+take it down again (`REPORTS_TO_HIDE` counts only open ones, and a reader
+can report a post once). Replace `<id>` with the post's id, in both
+places. Neither statement touches a sample's post.
 
 ```sql
 begin;
 update public.forum_posts set screen_result = 'ok', screen_reason = null where id = '<id>' and not is_sample;
-update public.forum_reports set resolved_at = now() where post_id = '<id>' and resolved_at is null;
+update public.forum_reports set resolved_at = now() where post_id = (select id from public.forum_posts where id = '<id>' and not is_sample) and resolved_at is null;
 commit;
 ```
 
 For a thread, the same with `forum_threads` and `thread_id`, and
-`and author_id is not null` in place of `and not is_sample`.
+`and school is not null` in place of `and not is_sample`: a reader's
+thread always has a school, and the site's own questions never do (an
+author who deleted their account leaves `author_id` null).
 
 ## Keep it down
 
-Close the reports and leave the post as it is. A post held by the screen
-(`flagged`) that should stay down is set to `removed`, so its author sees
-it was taken down rather than waiting.
+Takes it down and closes its reports. A post held by the screen
+(`flagged`) is set to `removed` too, so its author sees it was taken down
+rather than waiting. The reason it went down is kept, with "moderator"
+added.
 
 ```sql
 begin;
-update public.forum_posts set screen_result = 'removed', screen_reason = 'moderator' where id = '<id>' and not is_sample;
-update public.forum_reports set resolved_at = now() where post_id = '<id>' and resolved_at is null;
+update public.forum_posts set screen_result = 'removed', screen_reason = left(coalesce(screen_reason || '; ', '') || 'moderator', 300) where id = '<id>' and not is_sample;
+update public.forum_reports set resolved_at = now() where post_id = (select id from public.forum_posts where id = '<id>' and not is_sample) and resolved_at is null;
 commit;
 ```
+
+For a thread, the same changes as under "Put a post back".
 
 ## When to build the tool
 
