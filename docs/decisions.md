@@ -7099,14 +7099,23 @@ and answered: "Build a forum feature".
   every file in the folder (`--thread <id>` for one), and the tests hold
   each to the same rules as the first, persona check included.
 
-What waits on Arthur: applying 0032 to production (a); the hundred answers'
-text, and the 166 answers in the eight newer threads (e); running the seed against production (a); whether the forum may
-open before there is a review tool, since nothing yet reads
-`forum_reports`, tells anyone a post was held or reported, or restores a
-post that reports took down, so "held for review" would be kept by hand
-in the database (part of (c)); whether the samples' explanation that the
-thread's line links to ("Sample accounts are run by AI. They show what
-arguing here looks like.") also covers forum answers, which have no
-account and argue with nobody, or wants wording of their own (e); and
-turning `FORUM` on in Vercel, which publishes the forum (c) and starts
-screening calls (d).
+- **Opened (2026-12-21).** Migration 0032 was applied to production on
+  2026-12-20; the security advisor showed no new ERROR, only the three
+  expected "RLS on, no policy" notices. Arthur's "yes" to seeding the
+  threads covered the write: all nine questions and their 266 sample
+  answers went in by SQL built from the seed files (the session had no
+  service-role key), each thread checked against the files by checksum.
+  Asked whether the forum might open before there is a review tool,
+  Arthur said "Turn on". `FORUM=1` was set for Production in Vercel and
+  production redeployed. From then on every reader's post is screened
+  (a paid call, within the screen's daily cap and the monthly budget). To
+  turn it off, remove `FORUM` (or set 0) and redeploy.
+
+What still waits on Arthur: the answers' text (e), with the doctrinal
+points listed in #129; whether the samples' explanation that the thread's
+line links to ("Sample accounts are run by AI. They show what arguing here
+looks like.") also covers forum answers, which have no account and argue
+with nobody, or wants wording of their own (e); and a review tool. Until
+there is one, nothing reads `forum_reports`, tells anyone a post was held
+or reported, or restores a post that reports took down, so "held for
+review" is kept by hand in the database.
