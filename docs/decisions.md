@@ -7044,9 +7044,10 @@ and answered: "Build a forum feature".
   `forum_reports`. Row level security on, no policy, and every privilege
   revoked from `anon` and `authenticated`, so the public key reaches none
   of it; the server reads and writes with the admin client after checking
-  who is asking. Applying it to production is Arthur's (a). Until it is
-  applied the forum must stay off: with the flag on and no tables, the
-  pages would show an empty forum and every post would fail to save.
+  who is asking. Applying it to production is Arthur's (a) (applied
+  2026-12-20; see "Opened", below). Without it the forum must stay off:
+  with the flag on and no tables, the pages would show an empty forum and
+  every post would fail to save.
 - **No names.** An answer is shown under the school it was written from,
   copied from the author's profile when they post. A reader with no school
   yet is sent to the quiz. A school this build does not show is never
@@ -7098,18 +7099,22 @@ and answered: "Build a forum feature".
   have every school answering, as a real thread would not. The seed reads
   every file in the folder (`--thread <id>` for one), and the tests hold
   each to the same rules as the first, persona check included.
-
-- **Opened (2026-12-21).** Migration 0032 was applied to production on
-  2026-12-20; the security advisor showed no new ERROR, only the three
-  expected "RLS on, no policy" notices. Arthur's "yes" to seeding the
-  threads covered the write: all nine questions and their 266 sample
+- **Opened (2026-12-21).** Asked on 2026-12-20 whether to apply 0032 to
+  production and seed the first thread, Arthur answered "yes, obviously
+  also add in other threads". Claude applied 0032 that day through the
+  Supabase migration tool; the security advisor showed no new ERROR,
+  only the three expected "RLS on, no policy" notices. The same yes
+  covered the seed write (a): all nine questions and their 266 sample
   answers went in by SQL built from the seed files (the session had no
   service-role key), each thread checked against the files by checksum.
-  Asked whether the forum might open before there is a review tool,
-  Arthur said "Turn on". `FORUM=1` was set for Production in Vercel and
-  production redeployed. From then on every reader's post is screened
-  (a paid call, within the screen's daily cap and the monthly budget). To
-  turn it off, remove `FORUM` (or set 0) and redeploy.
+  Then, asked whether to turn the forum on before there is a review
+  tool, having been told that turning it on publishes the forum (c) and
+  starts paid screening calls (d), Arthur said "Turn on"; that was taken
+  as his yes to both. `FORUM=1` was set for Production in Vercel and
+  production redeployed. From then on every question and answer a reader
+  writes is screened (a paid call, within the screen's daily cap and the
+  monthly budget). To turn it off, remove `FORUM` (or set 0) and
+  redeploy.
 
 What still waits on Arthur: the answers' text (e), with the doctrinal
 points listed in #129; whether the samples' explanation that the thread's
