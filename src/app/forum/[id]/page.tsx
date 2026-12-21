@@ -8,7 +8,7 @@ import { forumAvailable, getThread, rescreenOwnPending } from "@/lib/forum-data"
 import { createAdminClient } from "@/lib/supabase/admin";
 import { forumViewer } from "@/lib/forum-viewer";
 import { answerCount } from "@/lib/forum";
-import { FORUM_SAMPLE_LINE, SAMPLE_PAGE_REFERRER } from "@/lib/sample";
+import { forumSampleLine, SAMPLE_PAGE_REFERRER } from "@/lib/sample";
 import { SAMPLES_HREF } from "@/lib/nav-routes";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +36,8 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
   const thread = await getThread(admin, id, viewer?.id ?? null);
   if (!thread) notFound();
   const shown = thread.posts.filter((p) => p.state === "ok").length;
-  const hasSamples = thread.posts.some((p) => p.isSample);
+  const samples = thread.posts.filter((p) => p.isSample).length;
+  const sampleLine = forumSampleLine(samples);
 
   return (
     <Page width="read" rhythm="path">
@@ -60,13 +61,13 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
         <h2 id="answers" className="text-lg font-extrabold tracking-tight text-ink">
           {answerCount(shown)}
         </h2>
-        {hasSamples && (
+        {samples > 0 && (
           <p className="mt-2 text-sm text-ink-mid">
-            {FORUM_SAMPLE_LINE.before}
+            {sampleLine.before}
             <Link href={SAMPLES_HREF} className="font-semibold text-ink underline">
-              {FORUM_SAMPLE_LINE.link}
+              {sampleLine.link}
             </Link>
-            {FORUM_SAMPLE_LINE.after}
+            {sampleLine.after}
           </p>
         )}
         <ol className="mt-4 divide-y-2 divide-rule border-y-2 border-rule">

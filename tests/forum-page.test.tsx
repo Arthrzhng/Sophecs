@@ -7,9 +7,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 const posts = [
   { id: "a", body: "An answer written by a sample, long enough.", school: "stoicism", isSample: true, isOwn: false, state: "ok", createdAt: "2026-12-20T12:00:00Z" },
+  { id: "c", body: "Another answer written by a sample, long enough.", school: "buddhist", isSample: true, isOwn: false, state: "ok", createdAt: "2026-12-20T12:00:30Z" },
   { id: "b", body: "An answer written by a reader, long enough.", school: "utilitarianism", isSample: false, isOwn: false, state: "ok", createdAt: "2026-12-20T12:01:00Z" },
 ];
 let withSamples = true;
+let onlyOneSample = false;
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/forum-viewer", () => ({ forumViewer: async () => null }));
 vi.mock("@/lib/forum-data", () => ({
@@ -25,12 +27,12 @@ vi.mock("@/lib/forum-data", () => ({
     isOwn: false,
     state: "ok",
     createdAt: "2026-12-20T11:00:00Z",
-    posts: withSamples ? posts : posts.filter((p) => !p.isSample),
+    posts: !withSamples ? posts.filter((p) => !p.isSample) : onlyOneSample ? posts.filter((p) => p.id !== "c") : posts,
   }),
 }));
 
 import ThreadPage from "@/app/forum/[id]/page";
-import { FORUM_SAMPLE_LINE, SAMPLE_TAG } from "@/lib/sample";
+import { FORUM_SAMPLE_LINE, FORUM_SAMPLE_LINE_ONE, SAMPLE_TAG } from "@/lib/sample";
 
 async function render() {
   return renderToStaticMarkup(await ThreadPage({ params: Promise.resolve({ id: "t1" }) }));
@@ -39,6 +41,7 @@ async function render() {
 describe("a forum thread", () => {
   it("says once that it contains sample responses, and tags no answer", async () => {
     withSamples = true;
+    onlyOneSample = false;
     const html = await render();
     expect(html.split(FORUM_SAMPLE_LINE.link).length - 1).toBe(1);
     expect(html).toContain("This thread contains ");
@@ -49,8 +52,34 @@ describe("a forum thread", () => {
     expect(html).toContain("An answer written by a sample");
   });
 
+  it("says it in the singular when there is one sample answer", async () => {
+    withSamples = true;
+    onlyOneSample = true;
+    const html = await render();
+    expect(html).toContain(`This thread contains <a`);
+    expect(html.split(FORUM_SAMPLE_LINE_ONE.link).length - 1).toBe(1);
+    expect(html).not.toContain(FORUM_SAMPLE_LINE.link);
+  });
+
   it("says nothing about samples when it holds none", async () => {
     withSamples = false;
     expect(await render()).not.toContain(FORUM_SAMPLE_LINE.link);
+  });
+});
+
+describe("the samples' explanation", () => {
+  it("covers the forum's sample responses only on a build with the forum", async () => {
+    const { SampleAccounts } = await import("@/components/how-it-works/JudgeMethod");
+    // The sentence before its apostrophe, which the markup escapes.
+    const FORUM_SAMPLE_EXPLANATION = (await import("@/lib/sample")).FORUM_SAMPLE_EXPLANATION.split("'")[0];
+    const before = process.env.FORUM;
+    try {
+      process.env.FORUM = "1";
+      expect(renderToStaticMarkup(SampleAccounts())).toContain(FORUM_SAMPLE_EXPLANATION);
+      process.env.FORUM = "";
+      expect(renderToStaticMarkup(SampleAccounts())).not.toContain(FORUM_SAMPLE_EXPLANATION);
+    } finally {
+      process.env.FORUM = before;
+    }
   });
 });

@@ -7116,11 +7116,33 @@ and answered: "Build a forum feature".
   monthly budget). To turn it off, remove `FORUM` (or set 0) and
   redeploy.
 
-What still waits on Arthur: the answers' text (e), with the doctrinal
-points listed in #129; whether the samples' explanation that the thread's
-line links to ("Sample accounts are run by AI. They show what arguing here
-looks like.") also covers forum answers, which have no account and argue
-with nobody, or wants wording of their own (e); and a review tool. Until
-there is one, nothing reads `forum_reports`, tells anyone a post was held
-or reported, or restores a post that reports took down, so "held for
-review" is kept by hand in the database.
+- **Decided for Arthur (2026-12-21).** Asked to "decide on these for me"
+  about the three things the entry left waiting, Claude decided:
+  - *The answers' text (e).* The doctrinal points in #129: the Stoic
+    answer that read Kantian (kind-lies 3) now gives the Stoic line itself,
+    that the wise never deceive but may say something false for another's
+    good, as a doctor might (Stobaeus, *Eclogae* 2.111). The other Stoic
+    answers stay: none says that a falsehood is never allowed. The
+    Confucian answer on a dying father (kind-lies 10) now starts from
+    Analects 13.18 and the family practice of withholding a diagnosis; 4
+    and 16 stay, as 4 already allows silence. The ubuntu answer (24) is
+    put as an argument from the school, not its settled practice. The
+    utilitarian consent test (25) is now a count of consequences. The
+    longtermist answer (future-people 22) stays: it is a real utilitarian
+    position and says "may". The 21 answers that opened "Short answer:" or
+    "Short version:" lose the opener, which read as a template; answers
+    that name their own school in the third person stay, since a sample
+    is not a person. A thread with one sample answer now says "a sample
+    response" (`FORUM_SAMPLE_LINE_ONE`).
+  - *The samples' explanation (e).* Forum answers get their own
+    paragraph under Arthur's two sentences, on a build with the forum:
+    "Sample responses in the forum are written by AI in the same way. Each
+    answers as one school would, and none is a person's view."
+    (`FORUM_SAMPLE_EXPLANATION`, `src/lib/sample.ts`).
+  - *A review tool.* Not yet. Readers are few, and the tool needs a
+    server action, which is frozen. `docs/forum-moderation.md` has the
+    query that lists what is held or reported and the statements that put
+    a post back or keep it down; each is a production write, so each is
+    Arthur's (a). Claude's hourly check of the sample job also runs that
+    query and tells Arthur when it finds anything. Build the tool when the
+    runbook is used more than about once a week.
