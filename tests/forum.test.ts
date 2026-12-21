@@ -94,6 +94,7 @@ function table(name: string) {
         return { error: null };
       }
       const row = rowOrRows;
+      if (row.id !== undefined && rows().some((x) => x.id === row.id)) return { error: { code: "23505", message: "duplicate key" } };
       const unique =
         name === "forum_reports" &&
         rows().some((r) => r.reporter_id === row.reporter_id && (r.post_id ?? r.thread_id) === (row.post_id ?? row.thread_id));
@@ -455,19 +456,24 @@ describe("the forum seed (scripts/seed-forum.ts)", () => {
     // The first run writes the thread and every answer; the second, nothing.
     expect(await applyTarget(admin, await readTarget(admin, seed), "execute")).toBe(1 + seed.posts.length);
     expect(await applyTarget(admin, await readTarget(admin, seed), "execute")).toBe(0);
+    expect(db.forum_threads.filter((t) => t.id === seed.thread.id)).toHaveLength(1);
+    // Another thread seeded too, whose samples a teardown of the first must not reach.
+    const kept = all.find((s) => s.seed.thread.id === "why-good-deeds")!.seed;
+    await applyTarget(admin, await readTarget(admin, kept), "execute");
     // A reader answers there; teardown takes the samples and leaves the reader.
     db.forum_posts.push({ id: "reader1", thread_id: seed.thread.id, author_id: "u1", school: "stoicism", body: "x", is_sample: false });
     expect(await applyTarget(admin, await readTarget(admin, seed), "teardown")).toBe(seed.posts.length);
     expect(db.forum_posts.filter((p) => p.thread_id === seed.thread.id).map((p) => p.id)).toEqual(["reader1"]);
     expect(db.forum_threads.some((t) => t.id === seed.thread.id)).toBe(true);
+    expect(db.forum_posts.filter((p) => p.thread_id === kept.thread.id)).toHaveLength(kept.posts.length);
 
-    // A thread with one of these ids that a reader wrote, or that a reader
+    // A thread with one of these ids that has an author, or that a reader
     // wrote and then deleted their account (no author, but a school), is
     // not this script's, and nothing is written.
     const other = all.find((s) => s.seed.thread.id === "boredom")!.seed;
-    db.forum_threads.push({ id: other.thread.id, author_id: "u1", school: "stoicism", title: "A reader's" });
+    db.forum_threads.push({ id: other.thread.id, author_id: "u1", school: null, title: "A reader's" });
     await expect(readTarget(admin, other)).rejects.toThrow("readers' rows: boredom");
-    db.forum_threads.find((t) => t.id === other.thread.id)!.author_id = null;
+    Object.assign(db.forum_threads.find((t) => t.id === other.thread.id)!, { author_id: null, school: "stoicism" });
     await expect(readTarget(admin, other)).rejects.toThrow("readers' rows: boredom");
     // And a reader's post under one of the sample ids.
     const third = all.find((s) => s.seed.thread.id === "forgive-unsorry")!.seed;

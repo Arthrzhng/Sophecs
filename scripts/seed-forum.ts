@@ -188,10 +188,13 @@ export async function applyTarget(admin: SupabaseClient, target: Target, mode: "
   if (rows.length > 0) {
     const { error } = await admin.from("forum_posts").insert(rows);
     if (error) throw new Error(`posts: ${error.message}`);
-    await admin
+    // So the thread moves up the list; a failure here would leave it
+    // buried with nothing said (review pass 2).
+    const { error: moved } = await admin
       .from("forum_threads")
       .update({ last_post_at: rows[rows.length - 1].created_at })
       .eq("id", seed.thread.id);
+    if (moved) throw new Error(`thread date: ${moved.message}`);
   }
   console.log(`${seed.thread.id}: wrote ${threadThere ? 0 : 1} thread and ${rows.length} sample posts.`);
   return (threadThere ? 0 : 1) + rows.length;
