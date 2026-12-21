@@ -14,7 +14,7 @@
  * Rigor and Engagement under "Score in this order of priority", and the
  * response schema adds one composite `score` on top of them.
  */
-import { SAMPLE_EXPLANATION } from "@/lib/sample";
+import { FORUM_SAMPLE_EXPLANATION, SAMPLE_EXPLANATION } from "@/lib/sample";
 
 export function JudgeMethod({ sub = false }: { sub?: boolean }) {
   const H = sub ? "h3" : "h2";
@@ -92,7 +92,8 @@ export function JudgeMethod({ sub = false }: { sub?: boolean }) {
  * Linked from the line under the school table on /schools, as `#samples`.
  * Arthur's words (2026-11-08), the same the AI tag opens to
  * (src/lib/sample.ts). A third sentence, on arguing against a sample when
- * no one else is free, follows when sample accounts reply.
+ * no one else is free, follows when sample accounts reply. A build with the
+ * forum adds a paragraph on its sample responses (FORUM_SAMPLE_EXPLANATION).
  */
 export function SampleAccounts() {
   return (
@@ -100,6 +101,7 @@ export function SampleAccounts() {
       <h2 className="text-lg font-extrabold tracking-tight text-ink">Sample accounts</h2>
       <div className="prose-reading mt-4">
         <p>{SAMPLE_EXPLANATION}</p>
+        {process.env.FORUM === "1" && <p>{FORUM_SAMPLE_EXPLANATION}</p>}
       </div>
     </section>
   );

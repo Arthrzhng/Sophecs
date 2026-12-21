@@ -55,6 +55,18 @@ export const SCHOOLS_SAMPLE_LINE = "Includes sample accounts, run by AI, whose m
 // (SAMPLES_HREF: /how-it-works#samples on a SIX_SCHOOLS build,
 // /method#samples on one without), which says they are run by AI.
 export const FORUM_SAMPLE_LINE = { before: "This thread contains ", link: "sample responses", after: "." } as const;
+// The second paragraph of the samples' explanation, on a build with the
+// forum: its sample answers have no account, so "sample accounts" alone
+// does not cover them (decided for Arthur, 2026-12-21, at his request).
+export const FORUM_SAMPLE_EXPLANATION =
+  "Sample responses in the forum are written by AI too. Each answers as one school would, and none is a person's view.";
+
+// A thread with one sample answer says so in the singular (decided for
+// Arthur, 2026-12-21, at his request: "decide on these for me").
+export const FORUM_SAMPLE_LINE_ONE = { before: "This thread contains ", link: "a sample response", after: "." } as const;
+export function forumSampleLine(samples: number) {
+  return samples === 1 ? FORUM_SAMPLE_LINE_ONE : FORUM_SAMPLE_LINE;
+}
 
 // The small mark on a sample page's share and preview images, which travel
 // without the tag beside them.
