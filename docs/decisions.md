@@ -7100,7 +7100,7 @@ and answered: "Build a forum feature".
   each to the same rules as the first, persona check included.
 
 What waits on Arthur: applying 0032 to production (a); the hundred answers'
-text (e); running the seed against production (a); whether the forum may
+text, and the 166 answers in the eight newer threads (e); running the seed against production (a); whether the forum may
 open before there is a review tool, since nothing yet reads
 `forum_reports`, tells anyone a post was held or reported, or restores a
 post that reports took down, so "held for review" would be kept by hand

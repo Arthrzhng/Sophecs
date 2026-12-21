@@ -8,10 +8,11 @@ type Row = Record<string, unknown>;
 let db: Record<string, Row[]>;
 
 // Enough of the supabase-js query builder for forum-data: select (with a
-// head count), eq, in, is, gte, order, limit, maybeSingle, insert, update.
+// head count), eq, in, is, gte, order, limit, maybeSingle, insert (a row or
+// rows), update, delete (with a count).
 function table(name: string) {
   const filters: ((r: Row) => boolean)[] = [];
-  let mode: "select" | "update" | "insert" = "select";
+  let mode: "select" | "update" | "insert" | "delete" = "select";
   let head = false;
   let returning = false;
   let patch: Row = {};
@@ -20,6 +21,11 @@ function table(name: string) {
   const rows = () => (db[name] ??= []);
   const matching = () => rows().filter((r) => filters.every((f) => f(r)));
   const run = () => {
+    if (mode === "delete") {
+      const hit = new Set(matching());
+      db[name] = rows().filter((r) => !hit.has(r));
+      return { count: hit.size, data: null, error: null };
+    }
     if (mode === "update") {
       const hit = matching();
       for (const r of hit) Object.assign(r, patch);
@@ -76,8 +82,18 @@ function table(name: string) {
       patch = p;
       return q;
     },
-    async insert(row: Row) {
+    delete() {
+      mode = "delete";
+      return q;
+    },
+    async insert(rowOrRows: Row | Row[]) {
       mode = "insert";
+      if (Array.isArray(rowOrRows)) {
+        if (rowOrRows.some((r) => rows().some((x) => x.id === r.id))) return { error: { code: "23505", message: "duplicate key" } };
+        rows().push(...rowOrRows);
+        return { error: null };
+      }
+      const row = rowOrRows;
       const unique =
         name === "forum_reports" &&
         rows().some((r) => r.reporter_id === row.reporter_id && (r.post_id ?? r.thread_id) === (row.post_id ?? row.thread_id));
@@ -402,7 +418,7 @@ describe("the forum seed (scripts/seed-forum.ts)", () => {
     const others = seeds.filter((s) => s.file !== "what-matters-most.json").map((s) => s.seed.posts.length);
     expect(Math.min(...others)).toBe(1);
     expect(Math.max(...others)).toBe(70);
-    expect(others.length).toBeGreaterThanOrEqual(6);
+    expect(others.length).toBe(8);
     for (const { file, seed } of seeds) expect([file, seedProblems(seed)]).toEqual([file, []]);
     expect(seedSetProblems(seeds.map((s) => s.seed))).toEqual([]);
     const a = seeds[0].seed;
@@ -422,6 +438,41 @@ describe("the forum seed (scripts/seed-forum.ts)", () => {
       seed.posts.flatMap((p, i) => (speaksAsPerson(p.body) ? [`${file} ${i + 1}`] : [])),
     );
     expect(flagged).toEqual([]);
+  });
+
+  it("checks --thread, and leaves readers' rows alone", async () => {
+    const { readSeeds, seedsFor, readTarget, applyTarget } = await import("../scripts/seed-forum");
+    const all = readSeeds();
+    expect(seedsFor([], all)).toHaveLength(all.length);
+    expect(seedsFor(["--thread", "boredom"], all).map((s) => s.seed.thread.id)).toEqual(["boredom"]);
+    // A bare --thread once meant every thread (review of this branch, 1).
+    expect(() => seedsFor(["--execute", "--thread"], all)).toThrow("--thread needs a thread id");
+    expect(() => seedsFor(["--thread", "--execute"], all)).toThrow("--thread needs a thread id");
+    expect(() => seedsFor(["--thread", "nosuchthread"], all)).toThrow("no file has thread");
+
+    const admin = fake as never;
+    const seed = all.find((s) => s.seed.thread.id === "breaking-promises")!.seed;
+    // The first run writes the thread and every answer; the second, nothing.
+    expect(await applyTarget(admin, await readTarget(admin, seed), "execute")).toBe(1 + seed.posts.length);
+    expect(await applyTarget(admin, await readTarget(admin, seed), "execute")).toBe(0);
+    // A reader answers there; teardown takes the samples and leaves the reader.
+    db.forum_posts.push({ id: "reader1", thread_id: seed.thread.id, author_id: "u1", school: "stoicism", body: "x", is_sample: false });
+    expect(await applyTarget(admin, await readTarget(admin, seed), "teardown")).toBe(seed.posts.length);
+    expect(db.forum_posts.filter((p) => p.thread_id === seed.thread.id).map((p) => p.id)).toEqual(["reader1"]);
+    expect(db.forum_threads.some((t) => t.id === seed.thread.id)).toBe(true);
+
+    // A thread with one of these ids that a reader wrote, or that a reader
+    // wrote and then deleted their account (no author, but a school), is
+    // not this script's, and nothing is written.
+    const other = all.find((s) => s.seed.thread.id === "boredom")!.seed;
+    db.forum_threads.push({ id: other.thread.id, author_id: "u1", school: "stoicism", title: "A reader's" });
+    await expect(readTarget(admin, other)).rejects.toThrow("readers' rows: boredom");
+    db.forum_threads.find((t) => t.id === other.thread.id)!.author_id = null;
+    await expect(readTarget(admin, other)).rejects.toThrow("readers' rows: boredom");
+    // And a reader's post under one of the sample ids.
+    const third = all.find((s) => s.seed.thread.id === "forgive-unsorry")!.seed;
+    db.forum_posts.push({ id: "forgive-unsorry-002", thread_id: "elsewhere", author_id: "u1", is_sample: false });
+    await expect(readTarget(admin, third)).rejects.toThrow("readers' rows: forgive-unsorry-002");
   });
 
   it("catches what it is there to catch", async () => {
