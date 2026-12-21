@@ -96,7 +96,8 @@ are published at `/how-it-works` (on a build without the flag,
   them. It was empty when this section was written.
 - `src/lib/forum.ts` and `src/lib/forum-data.ts`: the forum at `/forum`, built
   only with `FORUM=1` and needing migration 0032 (`docs/decisions.md`, "The
-  forum"). Its first question and sample answers are in `scripts/seed/forum/`.
+  forum"); on in production since 2026-12-21. The site's questions and their
+  sample answers are in `scripts/seed/forum/`, one file each.
 - `src/lib/supabase/`: the Supabase clients. There is no fixtures fallback;
   without credentials the backed features degrade as listed above.
 - `src/lib/elo.ts`: Elo, K=32.
