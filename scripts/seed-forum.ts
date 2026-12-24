@@ -65,21 +65,28 @@ export function seedPostId(threadId: string, index: number): string {
 // Arthur, 2026-12-24: the questions are dated across the year, not all on
 // the day they were written, and no longer say "Asked by Sophecs". Each
 // file names when its question is dated (`asked`), and its answers are
-// dated from then to ANSWERS_END, the day they were written, in the
-// file's order. More of them early, as a question draws most of its
-// answers in its first weeks.
+// dated within a few weeks of it (ANSWER_WEEKS), never past ANSWERS_END,
+// the day they were written, in the file's order. More of them early, as a
+// question draws most of its answers in its first weeks. The list dates a
+// question by its latest answer, so this is what spreads the list across
+// the year too (review of this branch, 1).
 export const ASKED_FROM = "2026-01-01T00:00:00Z";
 export const ANSWERS_END = "2026-12-21T18:00:00Z";
+export const ANSWER_WEEKS = { min: 4, max: 9 };
+const WEEK = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * When the question and each answer are dated. The same file always gives
- * the same dates (seeded by the thread id), so a second run, and the
- * production update that moved the first run's rows, agree with this one.
+ * When the question and each answer are dated, seeded by the thread id, so
+ * a second run, and the production update that moved the first run's rows,
+ * agree with this one. That holds while the file's answers are unchanged:
+ * appending one keeps the earlier dates, but inserting or reordering
+ * re-dates them, and rows already seeded keep their old dates.
  */
 export function seedDates(seed: ForumSeed): { asked: string; posts: string[] } {
   const start = Date.parse(seed.thread.asked);
-  const span = Date.parse(ANSWERS_END) - start;
   const rng = new Rng(`forum-dates/${seed.thread.id}`);
+  const weeks = rng.float(ANSWER_WEEKS.min, ANSWER_WEEKS.max);
+  const span = Math.min(weeks * WEEK, Date.parse(ANSWERS_END) - start);
   const offsets = seed.posts.map(() => Math.floor(span * rng.next() ** 2)).sort((a, b) => a - b);
   // At least a minute after the question and apart from each other, so the
   // file's order is the page's order.

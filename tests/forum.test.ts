@@ -429,10 +429,12 @@ describe("the forum seed (scripts/seed-forum.ts)", () => {
   // Arthur, 2026-12-24: the questions dated across the year from about its
   // start, and their answers after them.
   it("dates each question in 2026 and its answers after it, in the file's order, the same every run", async () => {
-    const { readSeeds, seedDates, seedProblems, ASKED_FROM, ANSWERS_END } = await import("../scripts/seed-forum");
+    const { readSeeds, seedDates, seedProblems, ASKED_FROM, ANSWERS_END, ANSWER_WEEKS } = await import("../scripts/seed-forum");
     const seeds = readSeeds();
-    const asked = seeds.map((s) => s.seed.thread.asked);
-    expect(new Set(asked.map((a) => a.slice(0, 7))).size).toBe(seeds.length);
+    // The list dates a question by its latest answer: those spread across
+    // the year too, not all in December (review of this branch, 1).
+    const lastMonths = seeds.map(({ seed }) => seedDates(seed).posts.at(-1)!.slice(0, 7));
+    expect(new Set(lastMonths).size).toBeGreaterThanOrEqual(6);
     for (const { seed } of seeds) {
       const d = seedDates(seed);
       expect(d).toEqual(seedDates(seed));
@@ -444,6 +446,8 @@ describe("the forum seed (scripts/seed-forum.ts)", () => {
         prev = Date.parse(p);
       }
       expect(prev).toBeLessThanOrEqual(Date.parse(ANSWERS_END));
+      // Within the weeks after the question, plus a minute an answer at most.
+      expect(prev - Date.parse(d.asked)).toBeLessThanOrEqual(ANSWER_WEEKS.max * 7 * 86_400_000 + seed.posts.length * 60_000);
     }
     const one = seeds[0].seed;
     expect(seedProblems({ ...one, thread: { ...one.thread, asked: "March" } })).toContain("thread asked is not an ISO time");

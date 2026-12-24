@@ -26,7 +26,7 @@ vi.mock("@/lib/forum-data", () => ({
     isSample: false,
     isOwn: false,
     state: "ok",
-    createdAt: "2026-12-20T11:00:00Z",
+    createdAt: "2026-03-14T11:00:00Z",
     posts: !withSamples ? posts.filter((p) => !p.isSample) : onlyOneSample ? posts.filter((p) => p.id !== "c") : posts,
   }),
 }));
@@ -60,7 +60,8 @@ describe("a forum thread", () => {
     const html = await render();
     expect(html).not.toContain("Asked by");
     expect(html).not.toContain(">Sophecs<");
-    expect(html).toContain("20 Dec");
+    // The question's own date, which no answer here carries.
+    expect(html).toContain("14 Mar");
   });
 
   it("says it in the singular when there is one sample answer", async () => {
