@@ -43,6 +43,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { POST_MAX, POST_MIN, TITLE_MAX, TITLE_MIN } from "../src/lib/forum";
 import { ALL_SCHOOL_IDS } from "../src/lib/school-registry.drafts";
 import type { SchoolId } from "../src/lib/types";
+import { Rng } from "./seed/rng";
 
 export const SEED_DIR = join(process.cwd(), "scripts/seed/forum");
 
@@ -51,7 +52,8 @@ export const SEED_DIR = join(process.cwd(), "scripts/seed/forum");
 const SCHOOLS: readonly SchoolId[] = ALL_SCHOOL_IDS;
 
 export interface ForumSeed {
-  thread: { id: string; title: string; body: string };
+  /** `asked`: when the question is dated, an ISO time in 2026 before ANSWERS_END. */
+  thread: { id: string; title: string; body: string; asked: string };
   posts: { school: SchoolId; body: string }[];
 }
 
@@ -60,12 +62,45 @@ export function seedPostId(threadId: string, index: number): string {
   return `${threadId}-${String(index + 1).padStart(3, "0")}`;
 }
 
+// Arthur, 2026-12-24: the questions are dated across the year, not all on
+// the day they were written, and no longer say "Asked by Sophecs". Each
+// file names when its question is dated (`asked`), and its answers are
+// dated from then to ANSWERS_END, the day they were written, in the
+// file's order. More of them early, as a question draws most of its
+// answers in its first weeks.
+export const ASKED_FROM = "2026-01-01T00:00:00Z";
+export const ANSWERS_END = "2026-12-21T18:00:00Z";
+
+/**
+ * When the question and each answer are dated. The same file always gives
+ * the same dates (seeded by the thread id), so a second run, and the
+ * production update that moved the first run's rows, agree with this one.
+ */
+export function seedDates(seed: ForumSeed): { asked: string; posts: string[] } {
+  const start = Date.parse(seed.thread.asked);
+  const span = Date.parse(ANSWERS_END) - start;
+  const rng = new Rng(`forum-dates/${seed.thread.id}`);
+  const offsets = seed.posts.map(() => Math.floor(span * rng.next() ** 2)).sort((a, b) => a - b);
+  // At least a minute after the question and apart from each other, so the
+  // file's order is the page's order.
+  let last = 0;
+  const posts = offsets.map((o) => {
+    last = Math.max(o, last + 60_000);
+    return new Date(start + last).toISOString();
+  });
+  return { asked: new Date(start).toISOString(), posts };
+}
+
 /** Every reason the file cannot be written, or none. */
 export function seedProblems(seed: ForumSeed): string[] {
   const problems: string[] = [];
   const t = seed.thread;
   if (!/^[a-z0-9-]{6,32}$/.test(t.id)) problems.push(`thread id ${t.id} is not 6 to 32 of a-z, 0-9 and -`);
   if (t.title.length < TITLE_MIN || t.title.length > TITLE_MAX) problems.push("thread title is out of bounds");
+  const asked = Date.parse(t.asked);
+  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(t.asked ?? "") || Number.isNaN(asked)) problems.push("thread asked is not an ISO time");
+  else if (asked < Date.parse(ASKED_FROM) || asked >= Date.parse(ANSWERS_END)) problems.push("thread asked is not in 2026 before the answers end");
+  else if (seedDates(seed).posts.some((d) => Date.parse(d) > Date.parse(ANSWERS_END))) problems.push("answers run past the end");
   seed.posts.forEach((p, i) => {
     const where = `post ${i + 1}`;
     if (!SCHOOLS.includes(p.school)) problems.push(`${where}: unknown school ${p.school}`);
@@ -122,6 +157,8 @@ interface Target {
   seed: ForumSeed;
   ids: string[];
   threadThere: boolean;
+  /** The thread's last_post_at, when it is there. */
+  lastPostAt: string | null;
   postsThere: Set<string>;
 }
 
@@ -132,23 +169,23 @@ interface Target {
  */
 export async function readTarget(admin: SupabaseClient, seed: ForumSeed): Promise<Target> {
   const ids = seed.posts.map((_, i) => seedPostId(seed.thread.id, i));
-  const t = await admin.from("forum_threads").select("id, author_id, school").eq("id", seed.thread.id).maybeSingle();
+  const t = await admin.from("forum_threads").select("id, author_id, school, last_post_at").eq("id", seed.thread.id).maybeSingle();
   if (t.error) throw new Error(`${seed.thread.id}: ${t.error.message}`);
   const p = await admin.from("forum_posts").select("id, is_sample").in("id", ids);
   if (p.error) throw new Error(`${seed.thread.id}: ${p.error.message}`);
-  const thread = t.data as { author_id: string | null; school: string | null } | null;
+  const thread = t.data as { author_id: string | null; school: string | null; last_post_at: string } | null;
   const posts = (p.data ?? []) as { id: string; is_sample: boolean }[];
   const notOurs = [
     ...(thread && (thread.author_id !== null || thread.school !== null) ? [seed.thread.id] : []),
     ...posts.filter((r) => !r.is_sample).map((r) => r.id),
   ];
   if (notOurs.length > 0) throw new Error(`ids this script uses belong to readers' rows: ${notOurs.join(", ")}`);
-  return { seed, ids, threadThere: Boolean(thread), postsThere: new Set(posts.map((r) => r.id)) };
+  return { seed, ids, threadThere: Boolean(thread), lastPostAt: thread?.last_post_at ?? null, postsThere: new Set(posts.map((r) => r.id)) };
 }
 
 /** Writes what is absent, or deletes the sample posts. Returns the rows changed. */
 export async function applyTarget(admin: SupabaseClient, target: Target, mode: "execute" | "teardown"): Promise<number> {
-  const { seed, ids, threadThere, postsThere } = target;
+  const { seed, ids, threadThere, lastPostAt, postsThere } = target;
   if (mode === "teardown") {
     const { error, count } = await admin
       .from("forum_posts")
@@ -159,6 +196,7 @@ export async function applyTarget(admin: SupabaseClient, target: Target, mode: "
     console.log(`${seed.thread.id}: deleted ${count ?? 0} sample posts. The question stays.`);
     return count ?? 0;
   }
+  const dates = seedDates(seed);
   if (!threadThere) {
     const { error } = await admin.from("forum_threads").insert({
       id: seed.thread.id,
@@ -167,12 +205,12 @@ export async function applyTarget(admin: SupabaseClient, target: Target, mode: "
       title: seed.thread.title,
       body: seed.thread.body,
       screen_result: "ok",
+      created_at: dates.asked,
+      last_post_at: dates.asked,
     });
     if (error) throw new Error(`thread: ${error.message}`);
   }
-  // Each a second after the last, in the file's order, so the page shows
-  // them in that order. Dated now: they were written now.
-  const start = Date.now();
+  // Dated by seedDates, in the file's order, so the page shows them in that order.
   const rows = seed.posts
     .map((p, i) => ({
       id: ids[i],
@@ -182,19 +220,20 @@ export async function applyTarget(admin: SupabaseClient, target: Target, mode: "
       body: p.body,
       screen_result: "ok",
       is_sample: true,
-      created_at: new Date(start + i * 1000).toISOString(),
+      created_at: dates.posts[i],
     }))
     .filter((r) => !postsThere.has(r.id));
   if (rows.length > 0) {
     const { error } = await admin.from("forum_posts").insert(rows);
     if (error) throw new Error(`posts: ${error.message}`);
-    // So the thread moves up the list; a failure here would leave it
-    // buried with nothing said (review pass 2).
-    const { error: moved } = await admin
-      .from("forum_threads")
-      .update({ last_post_at: rows[rows.length - 1].created_at })
-      .eq("id", seed.thread.id);
-    if (moved) throw new Error(`thread date: ${moved.message}`);
+    // So the thread sits in the list by its latest answer; a failure here
+    // would leave it out of place with nothing said (review pass 2). Never
+    // earlier than it is: a reader may have answered since.
+    const latest = rows[rows.length - 1].created_at;
+    if (!lastPostAt || Date.parse(latest) > Date.parse(lastPostAt)) {
+      const { error: moved } = await admin.from("forum_threads").update({ last_post_at: latest }).eq("id", seed.thread.id);
+      if (moved) throw new Error(`thread date: ${moved.message}`);
+    }
   }
   console.log(`${seed.thread.id}: wrote ${threadThere ? 0 : 1} thread and ${rows.length} sample posts.`);
   return (threadThere ? 0 : 1) + rows.length;

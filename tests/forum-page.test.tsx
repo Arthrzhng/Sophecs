@@ -52,6 +52,17 @@ describe("a forum thread", () => {
     expect(html).toContain("An answer written by a sample");
   });
 
+  // Arthur, 2026-12-24: "don't say asked by Sophecs". The site's own
+  // question shows its date and no asker.
+  it("names no asker on the site's own question", async () => {
+    withSamples = true;
+    onlyOneSample = false;
+    const html = await render();
+    expect(html).not.toContain("Asked by");
+    expect(html).not.toContain(">Sophecs<");
+    expect(html).toContain("20 Dec");
+  });
+
   it("says it in the singular when there is one sample answer", async () => {
     withSamples = true;
     onlyOneSample = true;

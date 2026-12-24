@@ -51,7 +51,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
           isOwn={thread.isOwn}
           createdAt={thread.createdAt}
           state={thread.state}
-          fallback={thread.bySite ? "Asked by Sophecs" : "Asked by a reader"}
+          fallback={thread.bySite ? null : "Asked by a reader"}
         />
       </div>
       {thread.body && <p className="mt-4 whitespace-pre-line font-serif text-md leading-relaxed text-ink">{thread.body}</p>}
