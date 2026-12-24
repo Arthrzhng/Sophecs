@@ -426,6 +426,39 @@ describe("the forum seed (scripts/seed-forum.ts)", () => {
     expect(seedSetProblems([a, a])).toEqual([`thread id ${a.thread.id} is in two files`, "one post is in two threads"]);
   });
 
+  // Arthur, 2026-12-24: the questions dated across the year from about its
+  // start, and their answers after them.
+  it("dates each question in 2026 and its answers after it, in the file's order, the same every run", async () => {
+    const { readSeeds, seedDates, seedProblems, ASKED_FROM, ANSWERS_END, ANSWER_WEEKS } = await import("../scripts/seed-forum");
+    const seeds = readSeeds();
+    // The list dates a question by its latest answer: those spread across
+    // the year too, not all in December (review of this branch, 1).
+    const lastMonths = seeds.map(({ seed }) => seedDates(seed).posts.at(-1)!.slice(0, 7));
+    expect(new Set(lastMonths).size).toBeGreaterThanOrEqual(6);
+    for (const { seed } of seeds) {
+      const d = seedDates(seed);
+      expect(d).toEqual(seedDates(seed));
+      expect(Date.parse(d.asked)).toBeGreaterThanOrEqual(Date.parse(ASKED_FROM));
+      expect(d.posts).toHaveLength(seed.posts.length);
+      let prev = Date.parse(d.asked);
+      for (const p of d.posts) {
+        expect(Date.parse(p)).toBeGreaterThan(prev);
+        prev = Date.parse(p);
+      }
+      expect(prev).toBeLessThanOrEqual(Date.parse(ANSWERS_END));
+      // Within the weeks after the question, plus a minute an answer at most.
+      expect(prev - Date.parse(d.asked)).toBeLessThanOrEqual(ANSWER_WEEKS.max * 7 * 86_400_000 + seed.posts.length * 60_000);
+    }
+    const one = seeds[0].seed;
+    expect(seedProblems({ ...one, thread: { ...one.thread, asked: "March" } })).toContain("thread asked is not an ISO time");
+    expect(seedProblems({ ...one, thread: { ...one.thread, asked: "2025-12-31T23:00:00Z" } })).toContain(
+      "thread asked is not in 2026 before the answers end",
+    );
+    expect(seedProblems({ ...one, thread: { ...one.thread, asked: ANSWERS_END } })).toContain(
+      "thread asked is not in 2026 before the answers end",
+    );
+  });
+
   // Arthur, 2026-11-08: "Never present a sample as a person." A sample
   // answer argues; it does not claim an age, a family or a past.
   // The same check every sample reply is held to (speaksAsPerson,
@@ -457,6 +490,12 @@ describe("the forum seed (scripts/seed-forum.ts)", () => {
     expect(await applyTarget(admin, await readTarget(admin, seed), "execute")).toBe(1 + seed.posts.length);
     expect(await applyTarget(admin, await readTarget(admin, seed), "execute")).toBe(0);
     expect(db.forum_threads.filter((t) => t.id === seed.thread.id)).toHaveLength(1);
+    const { seedDates } = await import("../scripts/seed-forum");
+    const dates = seedDates(seed);
+    const written = db.forum_threads.find((t) => t.id === seed.thread.id)!;
+    expect(written.created_at).toBe(dates.asked);
+    expect(written.last_post_at).toBe(dates.posts[dates.posts.length - 1]);
+    expect(db.forum_posts.filter((p) => p.thread_id === seed.thread.id).map((p) => p.created_at)).toEqual(dates.posts);
     // Another thread seeded too, whose samples a teardown of the first must not reach.
     const kept = all.find((s) => s.seed.thread.id === "why-good-deeds")!.seed;
     await applyTarget(admin, await readTarget(admin, kept), "execute");
@@ -484,9 +523,9 @@ describe("the forum seed (scripts/seed-forum.ts)", () => {
   it("catches what it is there to catch", async () => {
     const { seedProblems } = await import("../scripts/seed-forum");
     const ok = { school: "stoicism" as const, body: "A body long enough to post here." };
-    expect(seedProblems({ thread: { id: "whatmatters", title: "A question long enough", body: "" }, posts: [ok] })).toEqual([]);
+    expect(seedProblems({ thread: { id: "whatmatters", title: "A question long enough", body: "", asked: "2026-03-01T09:00:00Z" }, posts: [ok] })).toEqual([]);
     const problems = seedProblems({
-      thread: { id: "Bad Id", title: "Short", body: "" },
+      thread: { id: "Bad Id", title: "Short", body: "", asked: "2026-03-01T09:00:00Z" },
       posts: [
         { school: "cynic" as never, body: "A body long enough to post here." },
         { ...ok, body: "Too short." },

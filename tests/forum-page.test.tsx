@@ -26,7 +26,7 @@ vi.mock("@/lib/forum-data", () => ({
     isSample: false,
     isOwn: false,
     state: "ok",
-    createdAt: "2026-12-20T11:00:00Z",
+    createdAt: "2026-03-14T11:00:00Z",
     posts: !withSamples ? posts.filter((p) => !p.isSample) : onlyOneSample ? posts.filter((p) => p.id !== "c") : posts,
   }),
 }));
@@ -50,6 +50,18 @@ describe("a forum thread", () => {
     expect(html).not.toContain("<details");
     expect(html).not.toMatch(new RegExp(`>${SAMPLE_TAG}<`));
     expect(html).toContain("An answer written by a sample");
+  });
+
+  // Arthur, 2026-12-24: "don't say asked by Sophecs". The site's own
+  // question shows its date and no asker.
+  it("names no asker on the site's own question", async () => {
+    withSamples = true;
+    onlyOneSample = false;
+    const html = await render();
+    expect(html).not.toContain("Asked by");
+    expect(html).not.toContain(">Sophecs<");
+    // The question's own date, which no answer here carries.
+    expect(html).toContain("14 Mar");
   });
 
   it("says it in the singular when there is one sample answer", async () => {
