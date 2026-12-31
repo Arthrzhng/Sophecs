@@ -7223,3 +7223,18 @@ a day, which makes going private a spending decision (d).
   The update (2 threads, 101 sample posts) is to be run after merge as
   one guarded statement, with a mirror rollback; its result is recorded
   below when it has run.
+  *Run (2026-12-31, about 12:36 UTC, after #136 merged as a057b03), by
+  Claude through the Supabase connector.* The statements are in
+  `docs/forum-writes/2026-12-31-top-question/`. First `dry-run.sql`,
+  which always raises, so kept nothing: every guard passed, whatmatters
+  came first, and reversing the update inside it restored the two
+  threads' rows exactly (md5 of the 2 threads' and 101 posts' ids and
+  dates). Then `update.sql` with its `::timestamptz` casts dropped
+  (the columns are already timestamptz), otherwise identical, which
+  committed. Read back: whatmatters asked 18 Nov, latest answer 21 Dec,
+  first of nine; boredom asked 9 Jan, its answer 12 Jan, last; the other
+  seven unchanged. The security advisor showed the same findings before
+  and after (2 ERROR security-definer views, 1 WARN, 8 INFO "RLS on, no
+  policy"), none new. `rollback.sql` is the way back; its guards have
+  not run anywhere yet. Arthur can confirm this write or ask for it to
+  be reversed.
