@@ -7165,13 +7165,19 @@ and answered: "Build a forum feature".
   site questions across 2026, and the list sorts by latest answer, so
   "What should matter most in a human life?" (100 answers, latest 20 Feb)
   fell to the bottom and "Is boredom good for you?" (1 answer, 19 Nov)
-  sat at the top. Asked whether to move it, Arthur, 2026-12-31: "do these
-  for me using your best judgement". Claude swapped the two files'
-  `asked` dates: whatmatters is asked 18 Nov (latest answer 21 Dec),
+  sat at the top. Offered three ways (swap its date with boredom's, pin
+  it, or leave it), with the swap's production update named on the
+  offer, Arthur handed the choice over, 2026-12-31: "do thee [sic] for me
+  using your best judgement". Claude took the swap and read that as
+  covering its production update (a), which is a delegation of this
+  item, not a yes to the statement itself. The two files' `asked` dates
+  are swapped: whatmatters is asked 18 Nov (latest answer 21 Dec),
   boredom 9 Jan (its answer 12 Jan). The other seven keep their dates,
-  and the list still spans the year. Pinning was the other way, and was
-  not taken: it needs a column, so a migration under frozen
-  `supabase/**`. A new reader question or answer goes above it, as it
-  would on any forum. The same yes covered the production update (a) of
-  those 2 threads and 101 sample posts, run as one checked statement
-  with the old dates kept for a rollback.
+  and the list still spans the year. Pinning was not taken: it needs a
+  column (a migration under frozen `supabase/**`) or an id fixed in the
+  list query, for one question. A new reader question or answer goes
+  above it, as on any forum. One shape changes: the oldest question now
+  has 1 answer and the newest 100.
+  The update (2 threads, 101 sample posts) is to be run after merge as
+  one guarded statement, with a mirror rollback; its result is recorded
+  below when it has run.
