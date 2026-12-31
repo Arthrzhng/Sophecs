@@ -615,10 +615,20 @@ counts the last seven days up to now, so the more often it runs the
 closer the table's samples are to now. The fallback, and only that: if nothing has run
 for six hours, run `extend` by hand from the Actions tab.
 
+The cron alone never ran hourly: from 2026-11-10 to 2026-12-31 GitHub
+started 151 scheduled runs in 51 days, about three a day, and the
+fallback check's six hours made the other gaps. So since 2026-12-31 each
+successful `extend` queues the next itself: the workflow's `next` job,
+with no secrets and only permission to start a run, waits 55 minutes and
+then dispatches `extend` on main, unless a run is already waiting. A
+failed run, or a failed dispatch, ends the chain until the cron or the
+fallback check starts it again (the workflow's header has the details).
+
 A `full` or `teardown` run by hand while a job is running waits behind
-it, and GitHub cancels a waiting run when the next scheduled one
-arrives. After starting one by hand, check that it ran, and start it
-again if it shows as cancelled.
+it, up to 55 minutes if that job is in its `next` wait (cancel that run
+to start sooner), and GitHub cancels a waiting run when the next
+scheduled one arrives. After starting one by hand, check that it ran,
+and start it again if it shows as cancelled.
 
 The modes (`scripts/seed/ci.ts`):
 
