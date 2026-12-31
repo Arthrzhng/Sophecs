@@ -7223,3 +7223,12 @@ a day, which makes going private a spending decision (d).
   The update (2 threads, 101 sample posts) is to be run after merge as
   one guarded statement, with a mirror rollback; its result is recorded
   below when it has run.
+  *Run (2026-12-31, after #136 merged as a057b03):* first a dry run on
+  production that always raised, so kept nothing: every guard passed,
+  whatmatters came first, and running the rollback inside it restored
+  both tables exactly (md5 of ids and dates). Then the update itself,
+  which committed. Read back: whatmatters asked 18 Nov, latest answer
+  21 Dec, first of nine; boredom asked 9 Jan, its answer 12 Jan, last;
+  the other seven unchanged. The security advisor showed the same
+  findings before and after (2 ERROR security-definer views, 1 WARN,
+  8 INFO "RLS on, no policy"), none new.
