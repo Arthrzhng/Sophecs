@@ -1054,19 +1054,20 @@ deploy below was read from Vercel as Ready.
   which reaches the next run made; the figures, the AI's instructions
   and item 27 accepted. On samples, routine checks only from here.
 
-## 2026-11-30: debate-page actions crashed before they ran
+## 2026-11-09 to 2026-11-30: #121 live, and debate-page actions that crashed
 
 Entries from here to 2026-12-24 were written on 2026-12-31 from the git
 history, the pull requests and `docs/decisions.md`, since no entry was
 written in those pull requests. Vercel's API no longer lists production
 deploys before 2026-12-01, so the first two below are read from Vercel's
-status on the merge commit in GitHub.
+status on the merge commit in GitHub. #121's line is the fill-in for the
+last entry, as this file's format expects.
 
 - Merged since the last entry: #121 `f9f467e` (2026-11-09, 20:56 UTC),
   Arthur's rulings on the sample lists recorded; its production deploy
-  `dpl_38LjxQLXNUaMB7uoLUxCYcEo3qHq` reported success.
+  `dpl_38LjxQLXNUaMB7uoLUxCYcEo3qHq` reported success (GitHub status).
 - #122 `dcae8f5` (2026-11-30, 01:24 UTC), deploy
-  `dpl_Edaq64yPdyySTR9WutjuMoKxS9FM` reported success. Every server
+  `dpl_Edaq64yPdyySTR9WutjuMoKxS9FM` reported success (GitHub status). Every server
   action on `/debate/[slug]`, `/debate/[slug]/[debateId]` and `/r/[id]`
   threw before it ran (ENOENT on a prompt file the tracer had not
   carried), so a retrieval prompt sat on "Saving…". All of
@@ -1098,7 +1099,7 @@ status on the merge commit in GitHub.
 - #128 `26f74a6` (2026-12-20, 19:25 UTC), deploy
   `dpl_5Ye4S4B52TskkwD6hhsBZURYdAGK` Ready: the forum behind `FORUM`,
   migration 0032 and its first question. Migration 0032 applied to
-  production the same day, under Arthur's "yes, obviously also add in
+  production the same day by Claude (Supabase migration tool), under Arthur's "yes, obviously also add in
   other threads".
 - #129 `2ba37c9` (2026-12-21, 09:53 UTC), deploy
   `dpl_9KN5favzSxusv665vGQzUzNRcCt7` Ready: eight more site questions.
@@ -1118,6 +1119,11 @@ status on the merge commit in GitHub.
 - #132 `3f36706` (19:35 UTC), deploy `dpl_9stcNNbeXZHLPHXNiVLb62g89ema`
   Ready: the site's questions name no asker, and are dated across 2026
   with their answers within 4 to 9 weeks of each.
+- Re-dating the 266 sample answers and 9 questions in production was a
+  production write (a). #132's body calls it Arthur's "from his request"
+  and gives the DO block to run once after merge. Nothing in this
+  repository records when it was run or by whom; the read of 2026-12-31
+  below shows the dates are live.
 
 ## 2026-12-31: this log and CLAUDE.md brought up to date
 
