@@ -7161,3 +7161,17 @@ and answered: "Build a forum feature".
     not in this repository, and stops when that session ends. Build the
     tool when the
     runbook is used more than about once a week.
+
+- **Two production writes with no recorded approval (2026-12-31).** Both
+  are live: the new wording of the 24 answers revised in #131 (see
+  "Decided for Arthur", above), and #132's re-dating of the 9 site
+  questions and their 266 sample answers across 2026 (read from
+  production on 2026-12-31: the dates #132 lists). No record was found of
+  when either ran or who approved it: not in this repository, the pull
+  requests, or the project's notes. Asked on 2026-12-31 whether these
+  were approved, Arthur did not say, and left the matter to Claude's
+  judgement: "do thee for me using your best judgement". They are not
+  recorded as approved. Both stay in place: each matches the files on
+  `main`; the first carries out the decisions Arthur handed over on
+  2026-12-21 ("decide on these for me"), the second Arthur's request of
+  2026-12-24; and undoing either would be another production write (a).
