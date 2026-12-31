@@ -35,9 +35,19 @@
 # cron and the fallback check stay as backstops: if a run fails, or a
 # dispatch does, the chain stops and they start it again. Only one chain
 # can live: `next` keeps its run in the concurrency group while it waits,
-# so any run that arrives meanwhile waits, and the dispatch at its end
-# replaces that waiting run (cancelled, not lost: it would have extended
-# to the same now). Runs shown as cancelled are that, not a fault.
+# so any run that arrives meanwhile waits behind it. If one is waiting when
+# the wait ends, `next` does not dispatch: the waiting run goes next, an
+# extend chains itself, and after a canary, full or teardown the cron or
+# the fallback check restarts the chain. So a run started by hand is never
+# replaced by the chain.
+#
+# The fallback check is not in this repository: it is a Claude scheduled
+# task (docs/decisions.md), and stops when its session ends. The cron is
+# the only backstop the repository itself keeps.
+#
+# The 55-minute wait is free only because the repository is public. If it
+# ever went private, it would bill about 1,300 runner minutes a day, so
+# making it private is a spending decision for Arthur.
 #
 # Modes, by hand: canary (starts the run, first 40 accounts), full (the
 # rest), extend (what the schedule runs; it does nothing until a full
@@ -70,10 +80,9 @@ permissions:
 # when another arrives. For a scheduled extend nothing is lost, since the
 # next run extends to now; but a `full` or `teardown` started by hand while
 # a job is running waits, and is cancelled if the next scheduled run
-# arrives while it waits, or the chained dispatch from `next` does. A run
-# started by hand also waits for a live run's `next` (up to 55 minutes);
-# to start it sooner, cancel that run first, which also ends the chain
-# until the cron or the fallback check restarts it. So after
+# arrives while it waits (`next` never dispatches over a waiting run). A
+# run started by hand also waits for a live run's `next` (up to 55
+# minutes); to start it sooner, cancel that run first. So after
 # starting one by hand, check that it ran, and start it again if it shows
 # as cancelled.
 concurrency:
@@ -125,7 +134,7 @@ jobs:
   # `run` fails or is skipped, and after canary, full and teardown.
   next:
     needs: run
-    if: github.event_name == 'schedule' || inputs.mode == 'extend'
+    if: github.repository == 'Arthrzhng/Sophecs' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.mode == 'extend')
     runs-on: ubuntu-latest
     timeout-minutes: 70
     permissions:
@@ -136,4 +145,14 @@ jobs:
       - name: Dispatch the next extend
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run sample-activity.yml --repo "$GITHUB_REPOSITORY" --ref main -f mode=extend
+        run: |
+          waiting=0
+          for status in requested queued pending waiting; do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/sample-activity.yml/runs?status=$status&per_page=1" --jq .total_count)
+            waiting=$((waiting + n))
+          done
+          if [ "$waiting" -gt 0 ]; then
+            echo "A run is already waiting; it goes next, so no dispatch."
+            exit 0
+          fi
+          gh workflow run sample-activity.yml --repo "$GITHUB_REPOSITORY" --ref main -f mode=extend
