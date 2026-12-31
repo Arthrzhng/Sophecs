@@ -7163,15 +7163,21 @@ and answered: "Build a forum feature".
     runbook is used more than about once a week.
 
 - **Two production writes with no recorded approval (2026-12-31).** Both
-  are live: the new wording of the 24 answers revised in #131 (see
-  "Decided for Arthur", above), and #132's re-dating of the 9 site
-  questions and their 266 sample answers across 2026 (read from
-  production on 2026-12-31: the dates #132 lists). No record was found of
-  when either ran or who approved it: not in this repository, the pull
-  requests, or the project's notes. Asked on 2026-12-31 whether these
-  were approved, Arthur did not say, and left the matter to Claude's
-  judgement: "do thee for me using your best judgement". They are not
-  recorded as approved. Both stay in place: each matches the files on
-  `main`; the first carries out the decisions Arthur handed over on
-  2026-12-21 ("decide on these for me"), the second Arthur's request of
-  2026-12-24; and undoing either would be another production write (a).
+  are live, read from production on 2026-12-31:
+  - the new wording of the 24 answers revised in #131: every sample
+    answer's text matches the seed files on `main` (see "Decided for
+    Arthur", above). The text is what Claude decided under Arthur's
+    "decide on these for me"; the write itself was left to Arthur, and
+    #131 did not make it;
+  - #132's re-dating of the 9 site questions and their 266 sample answers
+    across 2026: the nine questions' list dates are the ones #132 lists
+    (the 266 answers' own dates were not checked one by one). #132 took
+    Arthur's request of 2026-12-24 as the yes for this write ("Arthur's
+    (a), from his request above").
+  For neither does this repository or either pull request record when the
+  write ran or who ran it. Asked on 2026-12-31 whether these were
+  approved, Arthur answered, of this and two other items: "do thee [sic]
+  for me using your best judgement". That does not say whether they were
+  approved at the time, so they are not recorded as approved. Both stay in
+  place: each carries out a change Arthur asked for, and undoing either
+  would be another production write (a).
