@@ -24,6 +24,21 @@
 # the more often it runs, the closer the table is to now. If nothing has run
 # for six hours, run extend by hand from the Actions tab.
 #
+# The hourly cron alone never ran hourly. From 2026-11-10 to 2026-12-31
+# GitHub started 151 scheduled runs in 51 days, about three a day at
+# random minutes, no more than the six-hourly cron had managed, and the
+# hourly fallback check (dispatch extend once six hours pass) filled the
+# rest, so gaps of six hours were the usual case, not an outage. So each
+# successful extend now queues the next one itself (the `next` job): it
+# waits 55 minutes, then dispatches extend on main. A dispatch made with
+# GITHUB_TOKEN is one of the two events GitHub lets start a new run. The
+# cron and the fallback check stay as backstops: if a run fails, or a
+# dispatch does, the chain stops and they start it again. Only one chain
+# can live: `next` keeps its run in the concurrency group while it waits,
+# so any run that arrives meanwhile waits, and the dispatch at its end
+# replaces that waiting run (cancelled, not lost: it would have extended
+# to the same now). Runs shown as cancelled are that, not a fault.
+#
 # Modes, by hand: canary (starts the run, first 40 accounts), full (the
 # rest), extend (what the schedule runs; it does nothing until a full
 # stage has passed, or after teardown), and teardown, run only on Arthur's
@@ -55,7 +70,10 @@ permissions:
 # when another arrives. For a scheduled extend nothing is lost, since the
 # next run extends to now; but a `full` or `teardown` started by hand while
 # a job is running waits, and is cancelled if the next scheduled run
-# arrives while it waits. So after
+# arrives while it waits, or the chained dispatch from `next` does. A run
+# started by hand also waits for a live run's `next` (up to 55 minutes);
+# to start it sooner, cancel that run first, which also ends the chain
+# until the cron or the fallback check restarts it. So after
 # starting one by hand, check that it ran, and start it again if it shows
 # as cancelled.
 concurrency:
@@ -101,3 +119,21 @@ jobs:
       - name: Remove the credentials file
         if: always()
         run: rm -f .env.seed.production
+
+  # Queues the next extend (see the header). No environment, no checkout and
+  # no secrets: its only permission is to start a workflow run. Skipped when
+  # `run` fails or is skipped, and after canary, full and teardown.
+  next:
+    needs: run
+    if: github.event_name == 'schedule' || inputs.mode == 'extend'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    permissions:
+      actions: write
+    steps:
+      - name: Wait 55 minutes
+        run: sleep 3300
+      - name: Dispatch the next extend
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run sample-activity.yml --repo "$GITHUB_REPOSITORY" --ref main -f mode=extend
