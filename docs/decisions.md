@@ -7141,6 +7141,11 @@ and answered: "Build a forum feature".
     files only: the seed adds missing answers and never rewrites one, so
     production keeps the old wording of these 24 answers until they are
     updated there, which is a production write (a) and Arthur's.
+    *Since then (read 2026-12-31):* production has the new wording. Read
+    only, the sample answers of all nine threads match the seed files on
+    `main` exactly (an md5 of each thread's sorted bodies, 266 answers),
+    and none opens "Short answer:" or "Short version:". Nothing in this
+    repository records when the 24 were updated or under whose yes.
   - *The samples' explanation (e).* Forum answers get their own
     paragraph under Arthur's two sentences, on a build with the forum:
     "Sample responses in the forum are written by AI too. Each answers as
