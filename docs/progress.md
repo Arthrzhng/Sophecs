@@ -1053,3 +1053,81 @@ deploy below was read from Vercel as Ready.
   lists"): no teardown, so the live run carries on without the taper,
   which reaches the next run made; the figures, the AI's instructions
   and item 27 accepted. On samples, routine checks only from here.
+
+## 2026-11-30: debate-page actions crashed before they ran
+
+Entries from here to 2026-12-24 were written on 2026-12-31 from the git
+history, the pull requests and `docs/decisions.md`, since no entry was
+written in those pull requests. Vercel's API no longer lists production
+deploys before 2026-12-01, so the first two below are read from Vercel's
+status on the merge commit in GitHub.
+
+- Merged since the last entry: #121 `f9f467e` (2026-11-09, 20:56 UTC),
+  Arthur's rulings on the sample lists recorded; its production deploy
+  `dpl_38LjxQLXNUaMB7uoLUxCYcEo3qHq` reported success.
+- #122 `dcae8f5` (2026-11-30, 01:24 UTC), deploy
+  `dpl_Edaq64yPdyySTR9WutjuMoKxS9FM` reported success. Every server
+  action on `/debate/[slug]`, `/debate/[slug]/[debateId]` and `/r/[id]`
+  threw before it ran (ENOENT on a prompt file the tracer had not
+  carried), so a retrieval prompt sat on "Saving…". All of
+  `content/prompts` is now traced into every route, and
+  `scripts/check-traced-files.mjs`, run by `check:bundle`, loads each
+  route's actions from its traced files alone.
+
+## 2026-12-01: Today and Lessons, and the corner chat
+
+- #123 `21ea427` (01:00 UTC), deploy `dpl_2jUK4TLepjystVohK4tXJir47mg3`
+  Ready: Today and Lessons each say what they are and link the other.
+- #124 `8479961` (01:34 UTC), deploy `dpl_8UqaN9VG2Bz3YqDoaTM3pfvGkGxR`
+  Ready: the corner chat, `content/prompts/chat.v1.md` and migration 0031,
+  off behind `PHILOSOPHY_CHAT`.
+- Arthur approved `chat.v1.md`, ran 0031 in the SQL Editor and said "turn
+  on". `PHILOSOPHY_CHAT=1` was set for Production and production
+  redeployed (`dpl_Y1XSKqcdHE5tJNH5kHss28ab4AvM`, 17:45 UTC, Ready).
+- #125 `21fcbca` (18:06 UTC), deploy `dpl_BkZzmrUQ7yC4YLoUwnCYhV7FL7ES`
+  Ready: an AI mark on the button, the heading and every reply.
+- #126 `fbe511f` (18:28 UTC), deploy `dpl_F6YQhJ9rbFYf7c89n6QmMLDFzfdJ`
+  Ready: the chat says Sophecs was built by one person, and uses no
+  dashes. Two of its review fixes did not land; #127 `75eda5c` (18:30
+  UTC), deploy `dpl_AUezNuqeyED9yn4n3cKZVDr9hJpH` Ready, carried them.
+- The chat's first three live calls, read from `ai_calls` at 18:17 UTC:
+  all counted and settled, about $0.004 each.
+
+## 2026-12-20 to 2026-12-21: the forum opened
+
+- #128 `26f74a6` (2026-12-20, 19:25 UTC), deploy
+  `dpl_5Ye4S4B52TskkwD6hhsBZURYdAGK` Ready: the forum behind `FORUM`,
+  migration 0032 and its first question. Migration 0032 applied to
+  production the same day, under Arthur's "yes, obviously also add in
+  other threads".
+- #129 `2ba37c9` (2026-12-21, 09:53 UTC), deploy
+  `dpl_9KN5favzSxusv665vGQzUzNRcCt7` Ready: eight more site questions.
+  The seed write, under the same yes: nine questions and 266 sample
+  answers, each thread checked against its file by checksum.
+- Arthur's "Turn on": `FORUM=1` set for Production and production
+  redeployed (`dpl_Bhaevrq4vD58VF5UibxtCaegHMAz`, 14:31 UTC, Ready).
+- #130 `af53f14` (14:59 UTC), deploy `dpl_85zqHfoXSpMH3pwV5qhzUEV7JEFD`
+  Ready: the opening recorded.
+- #131 `d6624fd` (22:47 UTC), deploy `dpl_2SVSdUxphBwxe6FdtsD2UtHCyAso`
+  Ready: the three decisions Arthur handed over ("decide on these for
+  me"), the 24 revised answers in the seed files, and
+  `docs/forum-moderation.md`.
+
+## 2026-12-24: the forum's dates
+
+- #132 `3f36706` (19:35 UTC), deploy `dpl_9stcNNbeXZHLPHXNiVLb62g89ema`
+  Ready: the site's questions name no asker, and are dated across 2026
+  with their answers within 4 to 9 weeks of each.
+
+## 2026-12-31: this log and CLAUDE.md brought up to date
+
+- Read from production (read only) on 2026-12-31:
+  - the nine site questions are dated as #132 lists, from whatmatters
+    (latest answer 20 Feb) to boredom (19 Nov), with 266 sample answers
+    and no reader's post;
+  - the sample answers match the seed files on `main` exactly in every
+    thread, so the 24 answers revised in #131 are live in their new
+    wording (`docs/decisions.md`, "The forum", now says so).
+- `CLAUDE.md` names `3f36706` as `main`, in place of `efa2173`.
+- No eval run since 2026-11-09: eval key spend is still **$12.9441 of
+  $15.00**.
