@@ -7181,6 +7181,28 @@ and answered: "Build a forum feature".
   approved at the time, so they are not recorded as approved. Both stay in
   place: each carries out a change Arthur asked for, and undoing either
   would be another production write (a).
+
+### The sample job chains itself hourly (2026-12-31)
+
+Arthur's 2026-11-09 ruling asked for an hourly sample job. The cron line
+said hourly, but GitHub never ran it hourly: from 2026-11-10 to
+2026-12-31 it started 151 scheduled runs in 51 days, about three a day
+at random minutes, no more than the six-hourly cron had. Every run
+started by hand landed at minute 49, 6.1 to 6.9 hours after the last
+one: the fallback check firing at its six-hour threshold. So the gaps of
+six hours or more (22 to 24 December, 30 December 09:26 to 15:49 UTC)
+were the usual case, and no cron line would fix them.
+
+Arthur chose, 2026-12-31, from three options (chain each run, leave it,
+or a database timer in Supabase, which would be a production write and
+a stored GitHub token): "Chain each run to the next". The workflow's
+`next` job, with no environment, no secrets and only `actions: write`,
+waits 55 minutes after a successful `extend` and dispatches `extend` on
+main, unless a run is already waiting. A dispatch made with
+GITHUB_TOKEN is one of the two events GitHub lets start a run. The cron
+and the fallback check stay as backstops. It costs nothing while the
+repository is public; private, it would bill about 1,300 runner minutes
+a day, which makes going private a spending decision (d).
 - **The first question back on top (2026-12-31).** #132 dated the nine
   site questions across 2026, and the list sorts by latest answer, so
   "What should matter most in a human life?" (100 answers, latest 20 Feb)
