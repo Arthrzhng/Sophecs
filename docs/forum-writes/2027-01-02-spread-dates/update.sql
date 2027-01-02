@@ -60,6 +60,11 @@ begin
     where f.is_sample and f.author_id is null and f.created_at = a.created_at;
   if n <> 266 then raise exception 'posts: % of 266 match', n; end if;
   -- The 8 posts removed: no report on any of them (a delete would cascade to it).
+  -- And each exactly as rollback.sql puts it back.
+  select count(*) into n from forum_posts f join (values ('ai-life-or-death-068', 'ai-life-or-death', 'virtue-ethics', '07bfe35f608671799911d0f74ea6653a', '2026-12-21T10:13:51.162625Z'::timestamptz), ('ai-life-or-death-069', 'ai-life-or-death', 'confucian', '14419da55cc37c4736803b135ce0e60a', '2026-12-21T10:13:51.162625Z'::timestamptz), ('ai-life-or-death-070', 'ai-life-or-death', 'ubuntu', 'ae4a18731247a8418cbf28c39e807ecb', '2026-12-21T10:13:51.162625Z'::timestamptz), ('future-people-024', 'future-people', 'buddhist', '8a3f5fd269446230b5bea2502952cd00', '2026-12-21T10:12:39.184379Z'::timestamptz), ('future-people-025', 'future-people', 'stoicism', '7e11676b0805ba4446b6ce05e012621e', '2026-12-21T10:12:39.184379Z'::timestamptz), ('whatmatters-098', 'whatmatters', 'utilitarianism', 'a0c6dbc38b16f808206c5016b94e13ce', '2026-12-21T10:15:19.937179Z'::timestamptz), ('whatmatters-099', 'whatmatters', 'virtue-ethics', 'e129437641d00ad489562a06b2913960', '2026-12-21T10:15:19.937179Z'::timestamptz), ('whatmatters-100', 'whatmatters', 'confucian', 'eb6ae3df67dff51801955188f131cf52', '2026-12-21T10:15:19.937179Z'::timestamptz)) r(id, t, school, bm, ss)
+    on f.id = r.id and f.thread_id = r.t and f.school = r.school and md5(f.body) = r.bm and f.screen_started_at = r.ss
+    where f.screen_result = 'ok' and f.screen_reason is null;
+  if n <> 8 then raise exception 'removed posts: % of 8 as rollback restores them', n; end if;
   select count(*) into n from forum_reports where post_id in ('ai-life-or-death-068','ai-life-or-death-069','ai-life-or-death-070','future-people-024','future-people-025','whatmatters-098','whatmatters-099','whatmatters-100');
   if n <> 0 then raise exception 'reports on removed posts: %', n; end if;
   delete from forum_posts where id in ('ai-life-or-death-068','ai-life-or-death-069','ai-life-or-death-070','future-people-024','future-people-025','whatmatters-098','whatmatters-099','whatmatters-100') and is_sample and author_id is null;

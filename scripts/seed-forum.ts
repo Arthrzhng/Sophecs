@@ -88,9 +88,9 @@ const GAP_MAX = 53 * MINUTE;
 /**
  * When the question and each answer are dated, seeded by the thread id, so
  * a second run, and the production update that moved the first run's rows,
- * agree with this one. That holds while the file's answers are unchanged:
- * appending one keeps the earlier dates only if `until` is unchanged, and
- * inserting or reordering re-dates them; rows already seeded keep theirs.
+ * agree with this one. That holds while the file's answers and `until`
+ * are unchanged: adding or removing an answer re-dates every answer, as
+ * the room kept for gaps depends on the count; rows already seeded keep theirs.
  */
 export function seedDates(seed: ForumSeed): { asked: string; posts: string[] } {
   const start = Date.parse(seed.thread.asked);

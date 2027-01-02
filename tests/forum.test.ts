@@ -470,6 +470,9 @@ describe("the forum seed (scripts/seed-forum.ts)", () => {
     expect(seedProblems({ ...one, thread: { ...one.thread, until: one.thread.asked } })).toContain(
       "thread until is not after asked and by the answers end",
     );
+    expect(seedProblems({ ...one, thread: { ...one.thread, until: undefined as never } })).toContain("thread until is not an ISO time");
+    const short = { ...one.thread, asked: "2026-03-01T09:00:00Z", until: "2026-03-01T09:03:00Z" };
+    expect(seedProblems({ thread: short, posts: one.posts.slice(0, 1) })).toContain("answers run past until");
     expect(seedProblems({ ...one, thread: { ...one.thread, until: "2026-12-22T00:00:00Z" } })).toContain(
       "thread until is not after asked and by the answers end",
     );
