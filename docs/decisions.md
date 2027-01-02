@@ -7238,3 +7238,35 @@ a day, which makes going private a spending decision (d).
   policy"), none new. `rollback.sql` is the way back; its guards have
   not run anywhere yet. Arthur can confirm this write or ask for it to
   be reversed.
+- **The forum's dates spread out, and no round answer count (2027-01-02).**
+  Arthur, 2027-01-02: "make the dates in the [Sophecs forum] more spread
+  out ... Keep the ones in like May and stuff ... [What should matter most
+  in a human life?] Set that one earlier as well, earlier in the year. And
+  also don't make exactly 100 responses, don't make any of them round
+  numbers. And just make sure like the dates of the responses are mostly
+  spread out. Obviously some can be on the same day, but make sure it's
+  more spread out throughout the year. Everything, including the
+  individual responses ... so basically everything is like seems a little
+  more like arbitrary." ("suffix form" in the dictated message read as
+  "Sophecs forum".)
+  - Questions asked January to early June keep their dates (boredom 9 Jan,
+    kind lies 23 Feb, AI life or death 14 Mar, future people 30 Apr, machine
+    friend 3 Jun). "What should matter most in a human life?" moves from
+    18 Nov to 11 Feb. The three later ones move off their even six-week
+    steps: breaking promises 21 Jun, good deeds 8 Sep, forgiving 2 Nov.
+  - Answers no longer fall within 4 to 9 weeks of the question. Each file
+    names `until`, the latest its answers run to, and the answers thin out
+    over the months from a short first burst, at uneven gaps, some sharing
+    a day. The list sorts by latest answer, so `until` places each
+    question: whatmatters stays first (latest answer 8 Dec), then
+    forgiving (1 Dec), AI life or death (17 Nov), good deeds (27 Oct),
+    machine friend (11 Oct), breaking promises (13 Sep), kind lies
+    (31 Aug), future people (31 Jul), boredom (17 Jan).
+  - Counts: 100 becomes 97, 70 becomes 67 and 25 becomes 23, by removing
+    the last answers of each file (8 sample answers, text unchanged
+    elsewhere), so no other post's id moves. 42, 14, 8, 4, 2 and 1 stay.
+    Which answers go is a small content choice (e), listed in the pull
+    request so Arthur can ask for others instead.
+  - The production update (a) is `docs/forum-writes/2027-01-02-spread-dates/`:
+    a dry run that always raises, the update, and its rollback. Its
+    result is recorded below when it has run.

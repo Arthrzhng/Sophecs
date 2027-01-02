@@ -4,7 +4,8 @@
     "id": "whatmatters",
     "title": "What should matter most in a human life?",
     "body": "",
-    "asked": "2026-11-18T09:46:00Z"
+    "asked": "2026-02-11T14:23:00Z",
+    "until": "2026-12-21T18:00:00Z"
   },
   "posts": [
     {
@@ -394,18 +395,6 @@
     {
       "school": "stoicism",
       "body": "The Ubuntu answers and the Stoic one are closer than they look. Both say you cannot be good in isolation. The difference is where the goodness lives. For the Stoic it lives in the quality of each person's choices, which is why someone shunned by their whole community has still not lost what matters most."
-    },
-    {
-      "school": "utilitarianism",
-      "body": "One thing every answer here shares is that it matters how other people are doing. Utilitarianism just refuses to stop counting at the edge of your family, your town or your species."
-    },
-    {
-      "school": "virtue-ethics",
-      "body": "Living well and doing well turn out to be the same thing, once you stop thinking of doing well as winning."
-    },
-    {
-      "school": "confucian",
-      "body": "Respect for elders is easy to mock. But the old have already lived through what everyone younger is still trying to work out. A life that matters listens to them, while still being honest when they are wrong."
     }
   ]
 }

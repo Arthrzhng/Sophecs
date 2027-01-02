@@ -52,8 +52,11 @@ export const SEED_DIR = join(process.cwd(), "scripts/seed/forum");
 const SCHOOLS: readonly SchoolId[] = ALL_SCHOOL_IDS;
 
 export interface ForumSeed {
-  /** `asked`: when the question is dated, an ISO time in 2026 before ANSWERS_END. */
-  thread: { id: string; title: string; body: string; asked: string };
+  /**
+   * `asked`: when the question is dated, an ISO time in 2026 before ANSWERS_END.
+   * `until`: the latest its answers are dated, after `asked` and no later than ANSWERS_END.
+   */
+  thread: { id: string; title: string; body: string; asked: string; until: string };
   posts: { school: SchoolId; body: string }[];
 }
 
@@ -64,35 +67,47 @@ export function seedPostId(threadId: string, index: number): string {
 
 // Arthur, 2026-12-24: the questions are dated across the year, not all on
 // the day they were written, and no longer say "Asked by Sophecs". Each
-// file names when its question is dated (`asked`), and its answers are
-// dated within a few weeks of it (ANSWER_WEEKS), never past ANSWERS_END,
-// the day they were written, in the file's order. More of them early, as a
-// question draws most of its answers in its first weeks. The list dates a
-// question by its latest answer, so this is what spreads the list across
-// the year too (review of this branch, 1).
+// file names when its question is dated (`asked`) and the latest its
+// answers run to (`until`), never past ANSWERS_END, the day they were
+// written. The list dates a question by its latest answer, so `until` is
+// what places it in the list (review of #132, 1).
+//
+// Arthur, 2027-01-02: "make sure the dates of the responses are mostly
+// spread out. Obviously some can be on the same day, but make sure it's
+// more spread out throughout the year ... so basically everything seems a
+// little more arbitrary." So a question draws a short burst of answers
+// in its first days and the rest thin out over the months to `until`,
+// at uneven gaps of a few minutes at least, in the file's order.
 export const ASKED_FROM = "2026-01-01T00:00:00Z";
 export const ANSWERS_END = "2026-12-21T18:00:00Z";
-export const ANSWER_WEEKS = { min: 4, max: 9 };
-const WEEK = 7 * 24 * 60 * 60 * 1000;
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+/** The widest gap pushed between two answers drawn close together. */
+const GAP_MAX = 53 * MINUTE;
 
 /**
  * When the question and each answer are dated, seeded by the thread id, so
  * a second run, and the production update that moved the first run's rows,
- * agree with this one. That holds while the file's answers are unchanged:
- * appending one keeps the earlier dates, but inserting or reordering
- * re-dates them, and rows already seeded keep their old dates.
+ * agree with this one. That holds while the file's answers and `until`
+ * are unchanged: adding or removing an answer re-dates every answer, as
+ * the room kept for gaps depends on the count; rows already seeded keep theirs.
  */
 export function seedDates(seed: ForumSeed): { asked: string; posts: string[] } {
   const start = Date.parse(seed.thread.asked);
-  const rng = new Rng(`forum-dates/${seed.thread.id}`);
-  const weeks = rng.float(ANSWER_WEEKS.min, ANSWER_WEEKS.max);
-  const span = Math.min(weeks * WEEK, Date.parse(ANSWERS_END) - start);
-  const offsets = seed.posts.map(() => Math.floor(span * rng.next() ** 2)).sort((a, b) => a - b);
-  // At least a minute after the question and apart from each other, so the
-  // file's order is the page's order.
+  const end = Math.min(Date.parse(seed.thread.until), Date.parse(ANSWERS_END));
+  const rng = new Rng(`forum-dates-2/${seed.thread.id}`);
+  // Room kept at the end for the gaps, so the last answer stays before `until`.
+  const span = Math.max(0, end - start - seed.posts.length * GAP_MAX);
+  const burst = Math.min(span / 8, 3 * DAY);
+  const offsets = seed.posts
+    .map(() => (rng.chance(0.2) ? rng.exponential(burst) : span * rng.next() ** 1.2))
+    .map((o) => Math.min(Math.floor(o), span))
+    .sort((a, b) => a - b);
+  // A few minutes after the question at least and apart from each other,
+  // by an uneven gap, so the file's order is the page's order.
   let last = 0;
   const posts = offsets.map((o) => {
-    last = Math.max(o, last + 60_000);
+    last = Math.max(o, last + rng.int(4 * MINUTE, GAP_MAX));
     return new Date(start + last).toISOString();
   });
   return { asked: new Date(start).toISOString(), posts };
@@ -107,7 +122,12 @@ export function seedProblems(seed: ForumSeed): string[] {
   const asked = Date.parse(t.asked);
   if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(t.asked ?? "") || Number.isNaN(asked)) problems.push("thread asked is not an ISO time");
   else if (asked < Date.parse(ASKED_FROM) || asked >= Date.parse(ANSWERS_END)) problems.push("thread asked is not in 2026 before the answers end");
-  else if (seedDates(seed).posts.some((d) => Date.parse(d) > Date.parse(ANSWERS_END))) problems.push("answers run past the end");
+  else {
+    const until = Date.parse(t.until);
+    if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(t.until ?? "") || Number.isNaN(until)) problems.push("thread until is not an ISO time");
+    else if (until <= asked || until > Date.parse(ANSWERS_END)) problems.push("thread until is not after asked and by the answers end");
+    else if (seedDates(seed).posts.some((d) => Date.parse(d) > until)) problems.push("answers run past until");
+  }
   seed.posts.forEach((p, i) => {
     const where = `post ${i + 1}`;
     if (!SCHOOLS.includes(p.school)) problems.push(`${where}: unknown school ${p.school}`);

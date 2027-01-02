@@ -4,7 +4,8 @@
     "id": "future-people",
     "title": "Is anything owed to people who will be born in a hundred years?",
     "body": "",
-    "asked": "2026-04-30T12:38:00Z"
+    "asked": "2026-04-30T12:38:00Z",
+    "until": "2026-08-09T20:14:00Z"
   },
   "posts": [
     {
@@ -98,14 +99,6 @@
     {
       "school": "virtue-ethics",
       "body": "Temperance matters most here. Much of what harms the future is simply taking more than needed. A temperate life is, quietly, a generous one to people a century away."
-    },
-    {
-      "school": "buddhist",
-      "body": "Neither ignoring the future nor freezing with fear about it helps anyone. Steady, compassionate choices today, made without craving or despair, are the most that anyone can give."
-    },
-    {
-      "school": "stoicism",
-      "body": "Each generation is a steward rather than an owner. Acting as a good steward is just what justice looks like over a long stretch of time."
     }
   ]
 }
