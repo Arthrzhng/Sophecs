@@ -7270,3 +7270,17 @@ a day, which makes going private a spending decision (d).
   - The production update (a) is `docs/forum-writes/2027-01-02-spread-dates/`:
     a dry run that always raises, the update, and its rollback. Its
     result is recorded below when it has run.
+  *Run (2027-01-02, about 01:53 UTC, after #138 merged as 74b4b6e), by
+  Claude through the Supabase connector, on Arthur's "Yes ok" (01:37 UTC)
+  to updating the live forum, each statement allowed by him at the
+  connector's prompt.* Four earlier attempts timed out unanswered (his
+  wifi had dropped) and ran nothing. `dry-run.sql` raised "DRY RUN OK.
+  Rollback exact.", with whatmatters first. `update.sql` then committed
+  as written. Read back: nine questions, 258 sample posts, no reader's
+  post; in list order whatmatters (asked 11 Feb, latest 8 Dec, 97
+  answers over 79 days), forgiving (1 Dec), AI life or death (17 Nov,
+  67), good deeds (27 Oct), machine friend (11 Oct), breaking promises
+  (13 Sep), kind lies (31 Aug, 42), future people (31 Jul, 23), boredom
+  (17 Jan). The security advisor showed the same findings before and
+  after (2 ERROR security-definer views, 1 WARN, 8 INFO), none new.
+  `rollback.sql` is the way back.
