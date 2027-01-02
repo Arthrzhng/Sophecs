@@ -4,7 +4,8 @@
     "id": "ai-life-or-death",
     "title": "Should an AI ever be allowed to make a life-or-death decision?",
     "body": "",
-    "asked": "2026-03-14T21:07:00Z"
+    "asked": "2026-03-14T21:07:00Z",
+    "until": "2026-11-26T07:31:00Z"
   },
   "posts": [
     {
@@ -274,18 +275,6 @@
     {
       "school": "utilitarianism",
       "body": "Measured honestly, the real choice is rarely machine versus perfect human. It is machine versus tired, rushed, overloaded human. Framed that way, the case for careful automation is stronger than it first looks."
-    },
-    {
-      "school": "virtue-ethics",
-      "body": "Courage is needed on both sides: to use tools that save lives despite discomfort, and to refuse them when they would make people careless. Neither choice is easy, which is why it needs wise people making it."
-    },
-    {
-      "school": "confucian",
-      "body": "Whatever is decided, the dead must still be honoured and the grieving comforted. No system will do that. So people will always have the most important part of the work."
-    },
-    {
-      "school": "ubuntu",
-      "body": "A good test for any system: after it decides, can the community still gather, grieve and reconcile? If the answer is no, the system has done more harm than its accuracy can make up for."
     }
   ]
 }

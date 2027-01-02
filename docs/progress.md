@@ -1137,3 +1137,12 @@ last entry, as this file's format expects.
 - `CLAUDE.md` names `3f36706` as `main`, in place of `efa2173`.
 - No eval run since 2026-11-09: eval key spend is still **$12.9441 of
   $15.00**.
+
+## 2027-01-02: the forum's dates spread out
+
+- This PR: question and answer dates spread across 2026 on Arthur's
+  request of 2027-01-02, "What should matter most in a human life?"
+  asked 11 Feb and still first in the list, and no round answer count
+  (97, 67 and 23 in place of 100, 70 and 25). `docs/decisions.md` has
+  the detail; the production update is in
+  `docs/forum-writes/2027-01-02-spread-dates/`.

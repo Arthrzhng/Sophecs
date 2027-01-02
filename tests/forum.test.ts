@@ -403,6 +403,8 @@ describe("the forum seed (scripts/seed-forum.ts)", () => {
     const seed = readSeeds().find((s) => s.file === "what-matters-most.json")!.seed;
     expect(seed.thread.title).toBe("What should matter most in a human life?");
     expect(seed.posts.length).toBeGreaterThanOrEqual(90);
+    // Arthur, 2027-01-02: not exactly 100, and no count a round number.
+    expect(seed.posts.length % 10).not.toBe(0);
     expect(seed.posts.length).toBeLessThanOrEqual(110);
     expect(seedProblems(seed)).toEqual([]);
     for (const school of ["stoicism", "utilitarianism", "virtue-ethics", "confucian", "ubuntu", "buddhist"]) {
@@ -413,12 +415,14 @@ describe("the forum seed (scripts/seed-forum.ts)", () => {
 
   // Arthur, 2026-12-21: other threads with fewer responses, "ranging from 1
   // to 70 or smth".
-  it("has other threads, from one answer to seventy, every file writable and none sharing an id", async () => {
+  // Arthur, 2027-01-02: "don't make any of them round numbers", so the
+  // largest is 67, not 70.
+  it("has other threads, from one answer to sixty-odd, every file writable and none sharing an id", async () => {
     const { readSeeds, seedProblems, seedSetProblems } = await import("../scripts/seed-forum");
     const seeds = readSeeds();
     const others = seeds.filter((s) => s.file !== "what-matters-most.json").map((s) => s.seed.posts.length);
     expect(Math.min(...others)).toBe(1);
-    expect(Math.max(...others)).toBe(70);
+    expect(Math.max(...others)).toBe(67);
     expect(others.length).toBe(8);
     for (const { file, seed } of seeds) expect([file, seedProblems(seed)]).toEqual([file, []]);
     expect(seedSetProblems(seeds.map((s) => s.seed))).toEqual([]);
@@ -429,7 +433,7 @@ describe("the forum seed (scripts/seed-forum.ts)", () => {
   // Arthur, 2026-12-24: the questions dated across the year from about its
   // start, and their answers after them.
   it("dates each question in 2026 and its answers after it, in the file's order, the same every run", async () => {
-    const { readSeeds, seedDates, seedProblems, ASKED_FROM, ANSWERS_END, ANSWER_WEEKS } = await import("../scripts/seed-forum");
+    const { readSeeds, seedDates, seedProblems, ASKED_FROM, ANSWERS_END } = await import("../scripts/seed-forum");
     const seeds = readSeeds();
     // The list dates a question by its latest answer: those spread across
     // the year too, not all in December (review of this branch, 1).
@@ -446,9 +450,15 @@ describe("the forum seed (scripts/seed-forum.ts)", () => {
         prev = Date.parse(p);
       }
       expect(prev).toBeLessThanOrEqual(Date.parse(ANSWERS_END));
-      // Within the weeks after the question, plus a minute an answer at most.
-      expect(prev - Date.parse(d.asked)).toBeLessThanOrEqual(ANSWER_WEEKS.max * 7 * 86_400_000 + seed.posts.length * 60_000);
+      expect(prev).toBeLessThanOrEqual(Date.parse(seed.thread.until));
+      // Arthur, 2027-01-02: answers spread out, some on the same day.
+      if (seed.posts.length >= 20) expect(new Set(d.posts.map((p) => p.slice(0, 10))).size).toBeGreaterThan(seed.posts.length / 2);
     }
+    // No count a round number (Arthur, 2027-01-02), and the 97-answer
+    // question still first in the list, which sorts by latest answer.
+    for (const { seed } of seeds) expect([seed.thread.id, seed.posts.length >= 10 && seed.posts.length % 5 === 0]).toEqual([seed.thread.id, false]);
+    const byLatest = [...seeds].sort((a, b) => seedDates(b.seed).posts.at(-1)!.localeCompare(seedDates(a.seed).posts.at(-1)!));
+    expect(byLatest[0].seed.thread.id).toBe("whatmatters");
     const one = seeds[0].seed;
     expect(seedProblems({ ...one, thread: { ...one.thread, asked: "March" } })).toContain("thread asked is not an ISO time");
     expect(seedProblems({ ...one, thread: { ...one.thread, asked: "2025-12-31T23:00:00Z" } })).toContain(
@@ -456,6 +466,12 @@ describe("the forum seed (scripts/seed-forum.ts)", () => {
     );
     expect(seedProblems({ ...one, thread: { ...one.thread, asked: ANSWERS_END } })).toContain(
       "thread asked is not in 2026 before the answers end",
+    );
+    expect(seedProblems({ ...one, thread: { ...one.thread, until: one.thread.asked } })).toContain(
+      "thread until is not after asked and by the answers end",
+    );
+    expect(seedProblems({ ...one, thread: { ...one.thread, until: "2026-12-22T00:00:00Z" } })).toContain(
+      "thread until is not after asked and by the answers end",
     );
   });
 
@@ -523,9 +539,9 @@ describe("the forum seed (scripts/seed-forum.ts)", () => {
   it("catches what it is there to catch", async () => {
     const { seedProblems } = await import("../scripts/seed-forum");
     const ok = { school: "stoicism" as const, body: "A body long enough to post here." };
-    expect(seedProblems({ thread: { id: "whatmatters", title: "A question long enough", body: "", asked: "2026-03-01T09:00:00Z" }, posts: [ok] })).toEqual([]);
+    expect(seedProblems({ thread: { id: "whatmatters", title: "A question long enough", body: "", asked: "2026-03-01T09:00:00Z", until: "2026-05-01T09:00:00Z" }, posts: [ok] })).toEqual([]);
     const problems = seedProblems({
-      thread: { id: "Bad Id", title: "Short", body: "", asked: "2026-03-01T09:00:00Z" },
+      thread: { id: "Bad Id", title: "Short", body: "", asked: "2026-03-01T09:00:00Z", until: "2026-05-01T09:00:00Z" },
       posts: [
         { school: "cynic" as never, body: "A body long enough to post here." },
         { ...ok, body: "Too short." },
